@@ -1,0 +1,5 @@
+# System packages for racket, in addition to deps/base.
+# raco installs the r7rs package over HTTPS: Racket loads the system
+# libssl. Fedora ships OpenSSL 4, which Racket finds only through the
+# unversioned libssl.so of the devel package.
+fedora  openssl-devel
