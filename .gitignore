@@ -18,3 +18,4 @@ local/
 *.scm~
 *.scm#*
 .#*.scm
+.united/

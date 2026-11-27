@@ -1,0 +1,15 @@
+# System packages needed to build any Scheme, per OS family (see
+# `united os`). Format: FAMILY PACKAGE ...
+#
+# Status: chibi, chez and chicken build on a Debian-family machine that
+# already had these; not yet checked on a clean system. Other lines are
+# unverified.
+debian  git make gcc libc6-dev curl ca-certificates
+fedora  git make gcc glibc-devel curl
+alpine  git make gcc musl-dev curl
+arch    git make gcc curl
+suse    git make gcc curl
+macos   git
+freebsd git gmake curl
+openbsd git gmake curl
+netbsd  git gmake curl
