@@ -29,6 +29,7 @@ usage:
   united install SCHEME[@CHANNEL] ... build and install (CHANNEL: stable, git)
   united prefix                       print the install prefix
   united os                           print the detected OS family
+  united deps [SCHEME ...]            print the system packages to build them
   united SCHEME[@CHANNEL] exec [DIRECTORY ...] PROGRAM [-- ARGUMENT ...]
   united SCHEME[@CHANNEL] repl [DIRECTORY ...]
   united SCHEME[@CHANNEL] check [DIRECTORY ...]
@@ -245,14 +246,29 @@ united_step() {
     fi
 }
 
-# Print the packages listed for the current OS in deps/base and
-# deps/SCHEME, one line per file.
+# united_packages [SCHEME ...]: print the system packages listed for
+# the current OS in deps/base and deps/SCHEME, on one line.
 united_packages() {
     _u_os=$(united_os)
-    for _u_file in "$UNITED_HOME/deps/base" "$UNITED_HOME/deps/$UNITED_SCHEME"; do
+    _u_files=$UNITED_HOME/deps/base
+    for _u_scheme in "$@"; do
+        _u_files="$_u_files $UNITED_HOME/deps/$_u_scheme"
+    done
+    for _u_file in $_u_files; do
         [ -f "$_u_file" ] || continue
         sed -n "s/^${_u_os}[[:space:]][[:space:]]*//p" "$_u_file"
-    done | tr '\n' ' ' | sed 's/  */ /g; s/ $//'
+    done | tr ' ' '\n' | sed '/^$/d' | sort -u | tr '\n' ' ' | sed 's/ $//'
+}
+
+# united deps [SCHEME ...]: packages for this OS, for scripts and CI.
+united_deps() {
+    for _u_scheme in "$@"; do
+        [ -f "$UNITED_HOME/lib/schemes/$_u_scheme.sh" ] \
+            || united_die "unknown scheme '$_u_scheme', see: united available"
+    done
+    _u_pkgs=$(united_packages "$@")
+    [ -n "$_u_pkgs" ] || united_die "no package list for '$(united_os)', see deps/"
+    printf '%s\n' "$_u_pkgs"
 }
 
 united_package_command() {
@@ -272,7 +288,7 @@ united_package_command() {
 
 united_dependency_hint() {
     _u_os=$(united_os)
-    _u_pkgs=$(united_packages)
+    _u_pkgs=$(united_packages "$UNITED_SCHEME")
     _u_cmd=$(united_package_command "$_u_os")
     if [ -n "$_u_pkgs" ] && [ -n "$_u_cmd" ]; then
         united_say "  Make sure the system dependencies are installed ($_u_os), as root:"
@@ -589,6 +605,7 @@ united_main() {
         install) shift; united_install "$@" ;;
         prefix) united_say "$UNITED_PREFIX" ;;
         os) united_os ;;
+        deps) shift; united_deps "$@" ;;
         all)
             [ "${2:-}" = check ] || united_die "usage: united all check [DIRECTORY ...]"
             shift 2
