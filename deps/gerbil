@@ -1,11 +1,11 @@
 # System packages for gerbil, in addition to deps/base.
-# Unverified until CI covers it.
-debian  libssl-dev zlib1g-dev libsqlite3-dev
-fedora  openssl-devel zlib-devel sqlite-devel
-alpine  openssl-dev zlib-dev sqlite-dev linux-headers
-arch    openssl zlib sqlite
-suse    libopenssl-devel zlib-devel sqlite3-devel
-macos   openssl@3 sqlite
-freebsd sqlite3
-openbsd sqlite3
-netbsd  sqlite3
+# Gerbil builds its own Gambit, which may regenerate configure: autoconf.
+debian  autoconf libssl-dev zlib1g-dev libsqlite3-dev
+fedora  autoconf openssl-devel zlib-devel sqlite-devel
+alpine  autoconf openssl-dev zlib-dev sqlite-dev linux-headers
+arch    autoconf openssl zlib sqlite
+suse    autoconf libopenssl-devel zlib-devel sqlite3-devel
+macos   autoconf openssl@3 sqlite
+freebsd autoconf sqlite3
+openbsd autoconf%2.72 sqlite3
+netbsd  autoconf sqlite3
