@@ -1,0 +1,22 @@
+#!/bin/sh
+# united: one command line, many Schemes.
+#
+# Written for any POSIX sh (dash, ash, bash, ksh, FreeBSD and NetBSD sh).
+set -u
+
+# Find the directory holding this script, following symbolic links,
+# so that `united` can be linked from anywhere on PATH.
+united_self=$0
+while [ -h "$united_self" ]; do
+    united_link=$(readlink "$united_self")
+    case $united_link in
+        /*) united_self=$united_link ;;
+        *) united_self=$(dirname "$united_self")/$united_link ;;
+    esac
+done
+UNITED_HOME=$(cd "$(dirname "$united_self")" && pwd -P)
+unset united_self united_link
+
+. "$UNITED_HOME/lib/common.sh"
+
+united_main "$@"

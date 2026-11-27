@@ -1,0 +1,605 @@
+# Shared code for united. Sourced by ./united; POSIX sh only.
+#
+# Conventions:
+# - No `local`: helper variables carry a `_u_` prefix (or the scheme's
+#   own prefix inside lib/schemes/*.sh) to avoid clobbering.
+# - Each scheme lives in lib/schemes/NAME.sh and defines, with NAME's
+#   dashes turned into underscores:
+#     NAME_stable              pinned stable version
+#     NAME_requires            extra commands needed to build (optional)
+#     NAME_install CHANNEL     build into $UNITED_ROOT, cwd is the build dir
+#     NAME_run ARGS...         run the implementation's main binary
+#     NAME_exec ARGS...        run $UNITED_PROGRAM with $UNITED_DIRS
+#     NAME_repl                start a REPL with $UNITED_DIRS
+#     NAME_version             print the implementation's version
+
+UNITED_ISSUES=https://github.com/amirouche/united.scheme.rs/issues
+UNITED_CHANNELS="stable git"
+
+united_say() { printf '%s\n' "$*"; }
+united_err() { printf 'united: %s\n' "$*" >&2; }
+united_die() { united_err "$@"; exit 1; }
+
+united_usage() {
+    cat <<EOF
+usage:
+  united shell [-- COMMAND ...]       start \$SHELL (or COMMAND) with united on PATH
+  united available                    list supported Schemes
+  united installed                    list installed Schemes
+  united install SCHEME[@CHANNEL] ... build and install (CHANNEL: stable, git)
+  united prefix                       print the install prefix
+  united os                           print the detected OS family
+  united SCHEME[@CHANNEL] exec [DIRECTORY ...] PROGRAM [-- ARGUMENT ...]
+  united SCHEME[@CHANNEL] repl [DIRECTORY ...]
+  united SCHEME[@CHANNEL] check [DIRECTORY ...]
+  united SCHEME[@CHANNEL] version
+  united SCHEME[@CHANNEL] run [ARGUMENT ...]   run the raw implementation
+  united all check [DIRECTORY ...]
+
+environment:
+  UNITED_PREFIX   install prefix (default: \$HOME/.local/opt/united)
+  UNITED_JOBS     parallel build jobs (default: number of CPUs)
+  UNITED_VERBOSE  if set, show build output instead of only logging it
+  UNITED_KEEP_BUILD  if set, keep build trees under \$UNITED_PREFIX/build
+EOF
+}
+
+# --- environment -------------------------------------------------------
+
+united_init() {
+    : "${UNITED_PREFIX:=${HOME:?HOME is not set}/.local/opt/united}"
+    # Drop trailing slashes, refuse the root directory.
+    while :; do
+        case $UNITED_PREFIX in
+            */) UNITED_PREFIX=${UNITED_PREFIX%/} ;;
+            *) break ;;
+        esac
+    done
+    case $UNITED_PREFIX in
+        '') united_die "UNITED_PREFIX must not be /" ;;
+        /*) ;;
+        *) united_die "UNITED_PREFIX must be an absolute path: $UNITED_PREFIX" ;;
+    esac
+    export UNITED_PREFIX UNITED_HOME
+}
+
+united_available() {
+    for _u_file in "$UNITED_HOME"/lib/schemes/*.sh; do
+        _u_name=${_u_file##*/}
+        printf '%s\n' "${_u_name%.sh}"
+    done
+}
+
+# Print the OS family used to pick system packages.
+united_os() {
+    case $(uname -s) in
+        Linux)
+            _u_ids=
+            if [ -r /etc/os-release ]; then
+                _u_ids=$(. /etc/os-release && printf '%s %s' "${ID:-}" "${ID_LIKE:-}")
+            fi
+            for _u_id in $_u_ids; do
+                case $_u_id in
+                    debian|ubuntu) echo debian; return ;;
+                    fedora|rhel|centos) echo fedora; return ;;
+                    alpine) echo alpine; return ;;
+                    arch) echo arch; return ;;
+                    opensuse*|suse|sles) echo suse; return ;;
+                esac
+            done
+            echo linux ;;
+        Darwin) echo macos ;;
+        FreeBSD) echo freebsd ;;
+        OpenBSD) echo openbsd ;;
+        NetBSD) echo netbsd ;;
+        *) uname -s | tr '[:upper:]' '[:lower:]' ;;
+    esac
+}
+
+united_jobs() {
+    if [ -n "${UNITED_JOBS:-}" ]; then
+        echo "$UNITED_JOBS"
+    else
+        getconf _NPROCESSORS_ONLN 2>/dev/null \
+            || sysctl -n hw.ncpu 2>/dev/null \
+            || echo 1
+    fi
+}
+
+united_has() { command -v "$1" >/dev/null 2>&1; }
+
+# GNU make: called gmake on the BSDs.
+united_make() {
+    if united_has gmake; then gmake "$@"; else make "$@"; fi
+}
+
+# united_fetch URL FILE
+united_fetch() {
+    if united_has curl; then curl -fsSL -o "$2" "$1"
+    elif united_has wget; then wget -q -O "$2" "$1"
+    elif united_has fetch; then fetch -q -o "$2" "$1"
+    elif [ "$(uname -s)" = OpenBSD ]; then ftp -o "$2" "$1"
+    else united_err "need curl, wget or fetch to download $1"; return 127
+    fi
+}
+
+# united_sha256_check FILE SUM
+united_sha256_check() {
+    if united_has sha256sum; then _u_sum=$(sha256sum "$1")
+    elif united_has shasum; then _u_sum=$(shasum -a 256 "$1")
+    elif united_has sha256; then _u_sum=$(sha256 -q "$1")
+    else united_err "no sha256 tool, cannot verify $1"; return 1
+    fi
+    _u_sum=${_u_sum%% *}
+    if [ "$_u_sum" != "$2" ]; then
+        united_err "checksum mismatch for $1: got $_u_sum, expected $2"
+        return 1
+    fi
+}
+
+# united_git_clone [--full] URL DIRECTORY [REF]: clone, of REF if given.
+# Shallow unless --full, for servers that only speak dumb HTTP.
+united_git_clone() {
+    _u_shallow=yes
+    if [ "$1" = --full ]; then
+        _u_shallow=
+        shift
+    fi
+    if [ $# -ge 3 ]; then
+        set -- --branch "$3" "$1" "$2"
+    fi
+    if [ -n "$_u_shallow" ]; then
+        git clone --quiet --depth=1 --recurse-submodules --shallow-submodules "$@"
+    else
+        git clone --quiet --recurse-submodules "$@"
+    fi
+}
+
+# Quote one word for eval.
+united_quote() {
+    printf "'%s'" "$(printf '%s' "$1" | sed "s/'/'\\\\''/g")"
+}
+
+# united_dir_words FLAG [join]: print $UNITED_DIRS as quoted shell words,
+# "FLAG DIR ..." or with `join` "FLAGDIR ...". Use with eval and set --.
+united_dir_words() {
+    _u_words=
+    _u_ifs=$IFS
+    IFS=:
+    set -f
+    for _u_dir in $UNITED_DIRS; do
+        if [ "${2:-}" = join ]; then
+            _u_words="$_u_words $(united_quote "$1$_u_dir")"
+        else
+            _u_words="$_u_words $(united_quote "$1") $(united_quote "$_u_dir")"
+        fi
+    done
+    set +f
+    IFS=$_u_ifs
+    printf '%s\n' "$_u_words"
+}
+
+# --- scheme selection --------------------------------------------------
+
+# united_select SCHEME[@CHANNEL]: load the scheme module and set
+# UNITED_SCHEME, UNITED_CHANNEL, UNITED_FN, UNITED_ROOT.
+united_select() {
+    case $1 in
+        *@*) UNITED_SCHEME=${1%%@*}; UNITED_CHANNEL=${1#*@} ;;
+        *) UNITED_SCHEME=$1; UNITED_CHANNEL=stable ;;
+    esac
+    case $UNITED_CHANNEL in
+        stable|git) ;;
+        *) united_die "unknown channel '$UNITED_CHANNEL' (expected: $UNITED_CHANNELS)" ;;
+    esac
+    case $UNITED_SCHEME in
+        ''|*/*|.*) united_die "unknown scheme '$UNITED_SCHEME'" ;;
+    esac
+    [ -f "$UNITED_HOME/lib/schemes/$UNITED_SCHEME.sh" ] \
+        || united_die "unknown scheme '$UNITED_SCHEME', see: united available"
+    # shellcheck source=/dev/null
+    . "$UNITED_HOME/lib/schemes/$UNITED_SCHEME.sh"
+    UNITED_FN=$(printf '%s' "$UNITED_SCHEME" | tr - _)
+    UNITED_ROOT=$UNITED_PREFIX/$UNITED_SCHEME/$UNITED_CHANNEL
+    UNITED_SPEC=$UNITED_SCHEME@$UNITED_CHANNEL
+}
+
+united_is_installed() { [ -f "$UNITED_ROOT/.united" ]; }
+
+united_require_installed() {
+    united_is_installed \
+        || united_die "$UNITED_SPEC is not installed, try: united install $UNITED_SPEC"
+}
+
+united_installed() {
+    for _u_scheme in $(united_available); do
+        for _u_channel in $UNITED_CHANNELS; do
+            _u_marker=$UNITED_PREFIX/$_u_scheme/$_u_channel/.united
+            if [ -f "$_u_marker" ]; then
+                printf '%s@%s %s\n' "$_u_scheme" "$_u_channel" "$(cat "$_u_marker")"
+            fi
+        done
+    done
+}
+
+# --- installation ------------------------------------------------------
+
+# Build steps print one line each; the output goes to $UNITED_LOG.
+# united_step DESCRIPTION COMMAND ...
+united_step() {
+    _u_desc=$1
+    shift
+    printf '  - %s\n' "$_u_desc"
+    printf '\n$ %s\n' "$*" >>"$UNITED_LOG"
+    if [ -n "${UNITED_VERBOSE:-}" ]; then
+        _u_status=$UNITED_BUILD/.united-status
+        { "$@" 2>&1; echo $? >"$_u_status"; } | tee -a "$UNITED_LOG"
+        _u_rc=$(cat "$_u_status")
+    else
+        "$@" >>"$UNITED_LOG" 2>&1
+        _u_rc=$?
+    fi
+    if [ "$_u_rc" -ne 0 ]; then
+        united_build_failed "$_u_desc"
+        exit 1
+    fi
+}
+
+# Print the packages listed for the current OS in deps/base and
+# deps/SCHEME, one line per file.
+united_packages() {
+    _u_os=$(united_os)
+    for _u_file in "$UNITED_HOME/deps/base" "$UNITED_HOME/deps/$UNITED_SCHEME"; do
+        [ -f "$_u_file" ] || continue
+        sed -n "s/^${_u_os}[[:space:]][[:space:]]*//p" "$_u_file"
+    done | tr '\n' ' ' | sed 's/  */ /g; s/ $//'
+}
+
+united_package_command() {
+    case $1 in
+        debian) echo "apt-get install" ;;
+        fedora) echo "dnf install" ;;
+        alpine) echo "apk add" ;;
+        arch) echo "pacman -S --needed" ;;
+        suse) echo "zypper install" ;;
+        macos) echo "brew install" ;;
+        freebsd) echo "pkg install" ;;
+        openbsd) echo "pkg_add" ;;
+        netbsd) echo "pkgin install" ;;
+        *) echo "" ;;
+    esac
+}
+
+united_dependency_hint() {
+    _u_os=$(united_os)
+    _u_pkgs=$(united_packages)
+    _u_cmd=$(united_package_command "$_u_os")
+    if [ -n "$_u_pkgs" ] && [ -n "$_u_cmd" ]; then
+        united_say "  Make sure the system dependencies are installed ($_u_os), as root:"
+        united_say ""
+        united_say "    $_u_cmd $_u_pkgs"
+        [ "$_u_os" = macos ] && united_say "    xcode-select --install"
+    else
+        united_say "  No dependency list for '$_u_os' yet: see deps/ in $UNITED_HOME."
+    fi
+    united_say ""
+}
+
+united_issue_hint() {
+    united_say "  If they are installed, please open an issue with the log attached:"
+    united_say ""
+    united_say "    $UNITED_ISSUES/new"
+    united_say ""
+    united_say "  and mention: $UNITED_SPEC on $(uname -srm) ($(united_os))"
+}
+
+united_build_failed() {
+    united_say ""
+    united_say "* $UNITED_SPEC failed at: $1"
+    united_say ""
+    tail -n 25 "$UNITED_LOG" | sed 's/^/  | /'
+    united_say ""
+    united_say "  Full log: $UNITED_LOG"
+    united_say ""
+    united_dependency_hint
+    united_issue_hint
+}
+
+# Check build tools before spending time on a build.
+united_preflight() {
+    _u_missing=
+    for _u_tool in git cc ${UNITED_REQUIRES:-}; do
+        united_has "$_u_tool" || _u_missing="$_u_missing $_u_tool"
+    done
+    united_has gmake || united_has make || _u_missing="$_u_missing make"
+    united_has curl || united_has wget || united_has fetch \
+        || [ "$(uname -s)" = OpenBSD ] || _u_missing="$_u_missing curl"
+    [ -z "$_u_missing" ] && return 0
+    united_say "* $UNITED_SPEC needs commands that are missing:$_u_missing"
+    united_say ""
+    united_dependency_hint
+    return 1
+}
+
+# Called by scheme modules once the build succeeded.
+united_mark_installed() {
+    printf '%s\n' "$1" >"$UNITED_ROOT/.united"
+}
+
+# Install another scheme first, e.g. a release to bootstrap from git.
+united_require() {
+    (
+        united_select "$1"
+        united_is_installed || "$UNITED_HOME/united" install "$1"
+    )
+}
+
+united_write_shim() {
+    mkdir -p "$UNITED_PREFIX/bin"
+    if [ "$UNITED_CHANNEL" = stable ]; then
+        _u_shim=$UNITED_PREFIX/bin/$UNITED_SCHEME
+    else
+        _u_shim=$UNITED_PREFIX/bin/$UNITED_SCHEME-$UNITED_CHANNEL
+    fi
+    cat >"$_u_shim" <<EOF
+#!/bin/sh
+exec $(united_quote "$UNITED_HOME/united") $UNITED_SPEC run "\$@"
+EOF
+    chmod +x "$_u_shim"
+}
+
+united_install_one() (
+    united_select "$1"
+    UNITED_BUILD=$UNITED_PREFIX/build/$UNITED_SCHEME-$UNITED_CHANNEL
+    UNITED_LOG=$UNITED_PREFIX/log/$UNITED_SCHEME-$UNITED_CHANNEL.log
+    eval "UNITED_REQUIRES=\${${UNITED_FN}_requires:-}"
+    export UNITED_ROOT UNITED_BUILD UNITED_LOG
+
+    united_say "* Installing $UNITED_SPEC into $UNITED_ROOT"
+    united_preflight || exit 1
+
+    mkdir -p "$UNITED_PREFIX/log"
+    : >"$UNITED_LOG"
+    # Builds are not relocatable, so they happen in place: keep the
+    # previous install aside, and bring it back if this one fails.
+    _u_old=$UNITED_ROOT.old
+    rm -rf "$_u_old" "$UNITED_BUILD"
+    if united_is_installed; then
+        mv "$UNITED_ROOT" "$_u_old"
+    else
+        rm -rf "$UNITED_ROOT"
+    fi
+    mkdir -p "$UNITED_ROOT" "$UNITED_BUILD"
+
+    _u_ok=
+    if (cd "$UNITED_BUILD" && "${UNITED_FN}_install" "$UNITED_CHANNEL"); then
+        if united_is_installed; then
+            _u_ok=yes
+        else
+            united_build_failed "install did not complete"
+        fi
+    fi
+    if [ -n "$_u_ok" ]; then
+        rm -rf "$_u_old"
+    else
+        rm -rf "$UNITED_ROOT"
+        if [ -d "$_u_old" ]; then
+            mv "$_u_old" "$UNITED_ROOT"
+            united_say "  kept the previous install: $(cat "$UNITED_ROOT/.united")"
+        fi
+        exit 1
+    fi
+    united_write_shim
+    if [ -z "${UNITED_KEEP_BUILD:-}" ]; then
+        rm -rf "$UNITED_BUILD"
+        rmdir "$UNITED_PREFIX/build" 2>/dev/null || true
+    fi
+    united_say "  done: $UNITED_SPEC $(cat "$UNITED_ROOT/.united")"
+)
+
+united_install() {
+    [ $# -gt 0 ] || { united_usage >&2; exit 1; }
+    _u_failed=
+    for _u_spec in "$@"; do
+        united_install_one "$_u_spec" || _u_failed="$_u_failed $_u_spec"
+    done
+    if [ -n "$_u_failed" ]; then
+        united_err "failed to install:$_u_failed"
+        exit 1
+    fi
+}
+
+# --- running -----------------------------------------------------------
+
+united_abspath() {
+    if [ -d "$1" ]; then
+        (cd "$1" && pwd -P)
+    else
+        printf '%s/%s\n' "$(cd "$(dirname "$1")" && pwd -P)" "$(basename "$1")"
+    fi
+}
+
+# Parse "[DIRECTORY ...] [PROGRAM] [-- ...]" and set UNITED_DIRS
+# (colon separated, absolute), UNITED_PROGRAM, UNITED_CONSUMED (how
+# many arguments to shift, including "--").
+united_parse_targets() {
+    UNITED_DIRS=
+    UNITED_PROGRAM=
+    UNITED_CONSUMED=0
+    while [ $# -gt 0 ]; do
+        UNITED_CONSUMED=$((UNITED_CONSUMED + 1))
+        case $1 in
+            --) return 0 ;;
+        esac
+        if [ -d "$1" ]; then
+            _u_dir=$(united_abspath "$1")
+            case $_u_dir in
+                *:*) united_die "directory names with ':' are not supported: $_u_dir" ;;
+            esac
+            UNITED_DIRS=${UNITED_DIRS:+$UNITED_DIRS:}$_u_dir
+        elif [ -f "$1" ]; then
+            [ -z "$UNITED_PROGRAM" ] || united_die "expected one program, got: $UNITED_PROGRAM $1"
+            UNITED_PROGRAM=$(united_abspath "$1")
+        else
+            united_die "no such file or directory: $1"
+        fi
+        shift
+    done
+}
+
+# Per-project scratch space for generated and compiled files.
+united_work() {
+    UNITED_WORK=$PWD/.united/$UNITED_SCHEME-$UNITED_CHANNEL
+    mkdir -p "$UNITED_WORK"
+    export UNITED_WORK
+}
+
+united_exec() {
+    united_parse_targets "$@"
+    shift "$UNITED_CONSUMED"
+    [ -n "$UNITED_PROGRAM" ] || united_die "exec needs a PROGRAM"
+    united_require_installed
+    united_work
+    "${UNITED_FN}_exec" "$@"
+}
+
+united_repl() {
+    united_parse_targets "$@"
+    [ -z "$UNITED_PROGRAM" ] || united_die "repl takes directories only"
+    united_require_installed
+    united_work
+    "${UNITED_FN}_repl"
+}
+
+# Write every .sld file under $UNITED_DIRS to FILE as Scheme strings.
+united_library_list() {
+    : >"$1"
+    _u_ifs=$IFS
+    IFS=:
+    set -f
+    for _u_dir in $UNITED_DIRS; do
+        find "$_u_dir" -type f -name '*.sld' | sort \
+            | sed 's/[\\"]/\\&/g; s/.*/"&"/' >>"$1"
+    done
+    set +f
+    IFS=$_u_ifs
+}
+
+# Run the checks of the selected scheme. Returns 0 pass, 1 fail.
+#
+# 1. sh lists the .sld files;
+# 2. runners/SCHEME.scm + runners/generate.scm, run by that Scheme,
+#    read them and write checks.scm, importing every ~check- export;
+# 3. runners/harness.scm is appended, and checks.scm runs.
+# shellcheck disable=SC2030,SC2031
+united_check_selected() (
+    united_work
+    _u_header=$UNITED_HOME/runners/$UNITED_SCHEME.scm
+    [ -f "$_u_header" ] || united_die "no check runner for $UNITED_SCHEME"
+    cat "$_u_header" "$UNITED_HOME/runners/generate.scm" >"$UNITED_WORK/generate.scm"
+    united_library_list "$UNITED_WORK/libraries.scm"
+    rm -f "$UNITED_WORK/checks.scm"
+
+    UNITED_PROGRAM=$UNITED_WORK/generate.scm
+    "${UNITED_FN}_exec" "$UNITED_SPEC" "$UNITED_WORK/libraries.scm" "$UNITED_WORK/checks.scm" \
+        || { united_err "$UNITED_SPEC: could not generate checks"; exit 1; }
+    cat "$UNITED_HOME/runners/harness.scm" >>"$UNITED_WORK/checks.scm"
+
+    UNITED_PROGRAM=$UNITED_WORK/checks.scm
+    "${UNITED_FN}_exec"
+)
+
+# shellcheck disable=SC2031
+united_check() {
+    united_parse_targets "$@"
+    [ -z "$UNITED_PROGRAM" ] || united_die "check takes directories only"
+    [ -n "$UNITED_DIRS" ] || united_die "check needs at least one DIRECTORY"
+    united_require_installed
+    united_check_selected
+}
+
+# shellcheck disable=SC2031
+united_check_all() {
+    united_parse_targets "$@"
+    [ -z "$UNITED_PROGRAM" ] || united_die "check takes directories only"
+    [ -n "$UNITED_DIRS" ] || united_die "check needs at least one DIRECTORY"
+    _u_pass=
+    _u_fail=
+    for _u_spec in $(united_installed | cut -d' ' -f1); do
+        united_select "$_u_spec"
+        if united_check_selected; then
+            _u_pass="$_u_pass $_u_spec"
+        else
+            _u_fail="$_u_fail $_u_spec"
+        fi
+    done
+    _u_skip=
+    for _u_scheme in $(united_available); do
+        case " $_u_pass $_u_fail " in
+            *" $_u_scheme@"*) ;;
+            *) _u_skip="$_u_skip $_u_scheme" ;;
+        esac
+    done
+    # Word splitting is the point: count the words.
+    # shellcheck disable=SC2086
+    set -- $_u_pass; _u_npass=$#
+    # shellcheck disable=SC2086
+    set -- $_u_fail; _u_nfail=$#
+    # shellcheck disable=SC2086
+    set -- $_u_skip; _u_nskip=$#
+    united_say ""
+    united_say "* Summary: $_u_npass passed, $_u_nfail failed, $_u_nskip not installed"
+    [ -z "$_u_pass" ] || united_say "  passed:$_u_pass"
+    [ -z "$_u_fail" ] || united_say "  failed:$_u_fail"
+    [ -z "$_u_skip" ] || united_say "  not installed:$_u_skip"
+    [ "$_u_npass" -gt 0 ] && [ "$_u_nfail" -eq 0 ]
+}
+
+united_shell() {
+    [ -z "${UNITED_SHELL:-}" ] || united_die "already inside a united shell"
+    case ${1:-} in
+        --) shift ;;
+        '') ;;
+        *) united_die "usage: united shell [-- COMMAND ...]" ;;
+    esac
+    mkdir -p "$UNITED_PREFIX/bin"
+    UNITED_SHELL=1
+    PATH=$UNITED_PREFIX/bin:$UNITED_HOME:$PATH
+    export UNITED_SHELL PATH
+    if [ $# -gt 0 ]; then
+        exec "$@"
+    fi
+    united_say "Entering united shell, prefix: $UNITED_PREFIX (exit to leave)"
+    exec "${SHELL:-/bin/sh}"
+}
+
+united_main() {
+    united_init
+    [ $# -gt 0 ] || { united_usage >&2; exit 1; }
+    case $1 in
+        -h|--help|help) united_usage ;;
+        shell) shift; united_shell "$@" ;;
+        available) united_available ;;
+        installed) united_installed ;;
+        install) shift; united_install "$@" ;;
+        prefix) united_say "$UNITED_PREFIX" ;;
+        os) united_os ;;
+        all)
+            [ "${2:-}" = check ] || united_die "usage: united all check [DIRECTORY ...]"
+            shift 2
+            united_check_all "$@" ;;
+        *)
+            [ $# -ge 2 ] || { united_usage >&2; exit 1; }
+            united_select "$1"
+            _u_command=$2
+            shift 2
+            case $_u_command in
+                exec) united_exec "$@" ;;
+                repl) united_repl "$@" ;;
+                check) united_check "$@" ;;
+                version) united_require_installed; "${UNITED_FN}_version" ;;
+                run) united_require_installed; "${UNITED_FN}_run" "$@" ;;
+                *) united_die "unknown command '$_u_command', see: united help" ;;
+            esac ;;
+    esac
+}
