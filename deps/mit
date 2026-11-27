@@ -1,0 +1,11 @@
+# System packages for mit, in addition to deps/base.
+# Unverified until CI covers it.
+debian  m4 libncurses-dev
+fedora  m4 ncurses-devel
+alpine  m4 ncurses-dev
+arch    m4 ncurses
+suse    m4 ncurses-devel
+macos   m4
+freebsd m4
+openbsd m4
+netbsd  m4
