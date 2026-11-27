@@ -4,11 +4,12 @@
 ;;   %united-describe  a definition of (%united-describe exception),
 ;;                     returning something readable to `write`
 ;;
-;; Arguments: LABEL LIBRARIES OUTPUT
-;;   LABEL      shown in the report, e.g. chibi@stable
-;;   LIBRARIES  file holding .sld paths as Scheme strings
-;;   OUTPUT     where to write the program; runners/harness.scm is
-;;              appended to it afterwards
+;; Input, from environment variables rather than arguments, which not
+;; every Scheme can pass to a program:
+;;   UNITED_CHECK_LABEL      shown in the report, e.g. chibi@stable
+;;   UNITED_CHECK_LIBRARIES  file holding .sld paths as Scheme strings
+;;   UNITED_CHECK_OUTPUT     where to write the program; runners/harness.scm
+;;                           is appended to it afterwards
 ;;
 ;; Every define-library export whose name starts with ~check- is a
 ;; check: a thunk that fails by raising, or by returning #f.
@@ -102,10 +103,10 @@
                               names))
                         checks))))))
 
-(let* ((arguments (cdr (command-line)))
-       (label (car arguments))
-       (filenames (%united-read-all (cadr arguments)))
-       (output (car (cddr arguments))))
+(let* ((label (get-environment-variable "UNITED_CHECK_LABEL"))
+       (filenames (%united-read-all
+                   (get-environment-variable "UNITED_CHECK_LIBRARIES")))
+       (output (get-environment-variable "UNITED_CHECK_OUTPUT")))
   (call-with-output-file output
     (lambda (port)
       (for-each (lambda (form) (write form port) (newline port))

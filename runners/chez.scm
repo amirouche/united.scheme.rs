@@ -5,6 +5,8 @@
 
 (define %united-prelude '((chezscheme)))
 
+(define get-environment-variable getenv)
+
 ;; Make conditions readable in reports.
 (define %united-describe
   '(define (%united-describe exception)
