@@ -20,7 +20,10 @@ sagittarius_install() {
         cd src || exit 1
         united_step "generate" sh dist.sh gen
     fi
-    united_step "configure" cmake . -DCMAKE_INSTALL_PREFIX="$UNITED_ROOT"
+    # Sagittarius defines its own roundeven, which C23, the default of
+    # GCC 15, declares in math.h.
+    united_step "configure" env CFLAGS="${CFLAGS:-} -std=gnu17" \
+        cmake . -DCMAKE_INSTALL_PREFIX="$UNITED_ROOT"
     united_step "build" united_make -j"$(united_jobs)"
     united_step "install" united_make install
     if [ "$1" = stable ]; then
