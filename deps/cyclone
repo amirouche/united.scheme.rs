@@ -1,0 +1,7 @@
+# System packages for cyclone, in addition to deps/base.
+# Unverified until CI covers it.
+debian  libck-dev
+fedora  ck-devel
+alpine  ck-dev
+macos   concurrencykit
+freebsd concurrencykit
