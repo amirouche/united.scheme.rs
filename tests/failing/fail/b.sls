@@ -1,0 +1,6 @@
+(library (fail b)
+  (export (rename (returns-false ~check-fail-b-false))
+          ~check-fail-b-raise)
+  (import (chezscheme) (fail a))
+  (define (returns-false) (not (helper)))
+  (define (~check-fail-b-raise) (error 'fail-b "expected failure")))
