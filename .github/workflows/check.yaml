@@ -1,0 +1,91 @@
+name: check
+
+# Build the Schemes from source on each platform and run the self test
+# (tests/ci.sh). Stable versions on every push; the weekly run, or a
+# manual run with "git" checked, also builds the git channels.
+
+on:
+  push:
+  pull_request:
+  schedule:
+    - cron: "0 4 * * 1"
+  workflow_dispatch:
+    inputs:
+      git:
+        description: "Also build the git channels"
+        type: boolean
+        default: false
+
+env:
+  STABLE: chibi chez chicken
+  GIT: chibi@git chez@git chicken@git
+
+jobs:
+  linux:
+    name: ${{ matrix.image }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        image:
+          - debian:stable
+          - ubuntu:24.04
+          - fedora:latest
+          - alpine:latest  # busybox ash as /bin/sh
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build and self test
+        run: |
+          specs="$STABLE"
+          if [ "${{ github.event_name }}" = schedule ] || [ "${{ inputs.git }}" = true ]; then
+            specs="$specs $GIT"
+          fi
+          # The prefix lives in the checkout so the logs outlive the container.
+          docker run --rm -v "$PWD:/src" -w /src -e UNITED_PREFIX=/src/.prefix \
+            "${{ matrix.image }}" sh tests/ci.sh --deps $specs
+      - name: Keep build logs
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: logs-${{ strategy.job-index }}
+          path: |
+            .prefix/log/
+            .united/
+          if-no-files-found: ignore
+
+  macos:
+    name: macos (arm64)
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build and self test
+        run: |
+          specs="$STABLE"
+          if [ "${{ github.event_name }}" = schedule ] || [ "${{ inputs.git }}" = true ]; then
+            specs="$specs $GIT"
+          fi
+          sh tests/ci.sh --deps $specs
+      - name: Keep build logs
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: logs-macos
+          path: ~/.local/opt/united/log/
+          if-no-files-found: ignore
+
+  freebsd:
+    name: freebsd
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build and self test
+        uses: vmactions/freebsd-vm@v1
+        with:
+          usesh: true
+          envs: STABLE GIT
+          run: |
+            specs="$STABLE"
+            if [ "${{ github.event_name }}" = schedule ] || [ "${{ inputs.git }}" = true ]; then
+              specs="$specs $GIT"
+            fi
+            sh tests/ci.sh --deps $specs
