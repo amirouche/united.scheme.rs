@@ -27,7 +27,7 @@ done
 
 # Keep the specs this machine supports.
 supported() {
-    ./united available "$2" | grep -qx "$1"
+    ./united available "$2" | grep -x "$1" >/dev/null
 }
 specs=
 schemes=
