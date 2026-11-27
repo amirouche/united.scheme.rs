@@ -16,9 +16,13 @@ mit_arch() {
     esac
 }
 
+# CI: FreeBSD has no native code interface, and on Apple silicon
+# macOS the native code heap cannot be mapped executable.
 mit_unsupported() {
-    [ "$(mit_arch)" != unsupported ] && return 1
-    echo "releases exist for x86-64 and aarch64 only"
+    case $(uname -s)-$(mit_arch) in
+        Linux-x86-64|Linux-aarch64le|Darwin-x86-64) return 1 ;;
+    esac
+    echo "supported on Linux (x86-64, aarch64) and Intel macOS only"
 }
 
 mit_install() {
@@ -37,6 +41,10 @@ mit_install() {
         united_step "setup" ./Setup.sh
     fi
     united_step "configure" ./configure --prefix="$UNITED_ROOT" --without-x
+    # The microcode builds with -Werror, which newer compilers trip on.
+    united_step "drop -Werror" sh -c \
+        'sed "s/ -Werror / /g; s/ -Werror\$//" microcode/Makefile >microcode/Makefile.tmp &&
+         mv microcode/Makefile.tmp microcode/Makefile'
     united_step "build" united_make -j"$(united_jobs)"
     united_step "install" united_make install
     if [ "$1" = stable ]; then
@@ -70,4 +78,7 @@ mit_exec() {
 
 mit_repl() { mit_run --no-init-file --eval "$(mit_libraries)"; }
 
-mit_version() { mit_run --version | sed -n 's/^Release \([^ ]*\).*/\1/p' | sed 1q; }
+# --version prints a banner, then waits for input.
+mit_version() {
+    mit_run --version </dev/null 2>&1 | sed -n 's|^MIT/GNU Scheme \([0-9][^ ]*\).*|\1|p' | sed 1q
+}
