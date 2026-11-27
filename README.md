@@ -32,7 +32,10 @@ what is described in the next section.
 ## Usage
 
 `united` is a POSIX shell script, meant to run with any `sh` on Linux,
-the BSDs and macOS. So far it is tested with dash and bash on Linux.
+the BSDs and macOS. CI builds and tests chibi, chez and chicken on
+Debian and Ubuntu (dash), Fedora (bash), Alpine (busybox ash), macOS
+arm64 and FreeBSD; see `.github/workflows/check.yaml` and
+`tests/ci.sh`.
 
 ```
 united shell [-- COMMAND ...]
