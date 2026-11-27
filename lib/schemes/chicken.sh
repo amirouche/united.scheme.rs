@@ -44,6 +44,9 @@ chicken_libraries() {
     chicken_lib=$UNITED_WORK/lib
     chicken_log=$UNITED_WORK/libraries.log
     chicken_pending=$UNITED_WORK/pending
+    # Start empty: a library that no longer compiles must not be
+    # replaced by its previous build.
+    rm -rf "$chicken_lib"
     mkdir -p "$chicken_lib"
     : >"$chicken_log"
     : >"$chicken_pending"
@@ -99,4 +102,4 @@ chicken_repl() {
     chicken_run
 }
 
-chicken_version() { "$UNITED_ROOT/bin/csi" -version; }
+chicken_version() { "$UNITED_ROOT/bin/csi" -release; }
