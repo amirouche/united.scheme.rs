@@ -13,6 +13,10 @@ larceny_unsupported() {
         echo "building Larceny from git is not supported yet"
         return 0
     fi
+    if united_musl; then
+        echo "the Linux binaries need glibc, this system uses musl"
+        return 0
+    fi
     case $(uname -s)-$(uname -m) in
         Linux-x86_64|Darwin-arm64) return 1 ;;
     esac
