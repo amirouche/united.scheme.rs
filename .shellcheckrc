@@ -1,0 +1,3 @@
+# Scheme modules define NAME_requires, checksums and the like that
+# lib/common.sh reads through eval, which shellcheck cannot follow.
+disable=SC2034,SC2154
