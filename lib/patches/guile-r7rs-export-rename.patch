@@ -1,0 +1,32 @@
+Guile turns an R7RS define-library into an R6RS library form, but
+keeps R7RS export renames, (rename FROM TO), as they are: R6RS spells
+them (rename (FROM TO)), so Guile rejects any library that renames
+an export. Still the case in Guile main as of 2026-11.
+
+--- a/module/ice-9/r7rs-libraries.scm
++++ b/module/ice-9/r7rs-libraries.scm
+@@ -71,12 +71,23 @@
+              #'(decl ...)
+              (handle-cond-expand #'clauses)))))
+ 
++    ;; R7RS renames an export with (rename FROM TO), R6RS with
++    ;; (rename (FROM TO)).
++    (define (r7rs-export spec)
++      (syntax-case spec ()
++        ((rename from to)
++         (eq? (syntax->datum #'rename) 'rename)
++         #'(rename (from to)))
++        (_ spec)))
++
+     (define (partition-decls decls exports imports code)
+       (syntax-case decls (export import begin include include-ci
+                                  include-library-declarations cond-expand)
+         (() (values exports imports (reverse code)))
+         (((export clause ...) . decls)
+-         (partition-decls #'decls (append exports #'(clause ...)) imports code))
++         (partition-decls #'decls
++                          (append exports (map r7rs-export #'(clause ...)))
++                          imports code))
+         (((import clause ...) . decls)
+          (partition-decls #'decls exports (append imports #'(clause ...)) code))
+         (((begin expr ...) . decls)
