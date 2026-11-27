@@ -1,7 +1,11 @@
 #!/bin/sh
 # CI entry point, also usable locally:
 #
-#   tests/ci.sh [--deps] [SPEC ...]     (default SPEC: chibi chez chicken)
+#   tests/ci.sh [--deps] [--git] [SCHEME[@CHANNEL] ...]
+#
+# Installs the given Schemes (default: every one), skipping those this
+# machine does not support, then runs tests/selftest.sh. --git adds
+# the git channel of each SCHEME given without one.
 #
 # --deps installs the system packages from deps/ first, without
 # prompting: run it as root, or on macOS with Homebrew.
@@ -9,17 +13,44 @@ set -eu
 cd "$(dirname "$0")/.."
 
 deps=
-if [ "${1:-}" = --deps ]; then
-    deps=yes
+git=
+while [ $# -gt 0 ]; do
+    case $1 in
+        --deps) deps=yes ;;
+        --git) git=yes ;;
+        *) break ;;
+    esac
     shift
+done
+# shellcheck disable=SC2046
+[ $# -gt 0 ] || set -- $(./united available --all)
+
+# Keep the specs this machine supports.
+supported() {
+    ./united available "$2" | grep -qx "$1"
+}
+specs=
+schemes=
+for spec in "$@"; do
+    case $spec in
+        *@*) scheme=${spec%%@*}; channels=${spec#*@} ;;
+        *) scheme=$spec; channels="stable${git:+ git}" ;;
+    esac
+    for channel in $channels; do
+        if supported "$scheme" "$channel"; then
+            specs="$specs $scheme@$channel"
+            schemes="$schemes $scheme"
+        else
+            echo "* skip $scheme@$channel: not supported on this machine"
+        fi
+    done
+done
+if [ -z "$specs" ]; then
+    echo "* nothing to do on this machine"
+    exit 0
 fi
-[ $# -gt 0 ] || set -- chibi chez chicken
 
 if [ -n "$deps" ]; then
-    schemes=
-    for spec in "$@"; do
-        schemes="$schemes ${spec%%@*}"
-    done
     # shellcheck disable=SC2086
     packages=$(./united deps $schemes)
     os=$(./united os)
@@ -40,5 +71,9 @@ if [ -n "$deps" ]; then
 fi
 
 echo "* $(uname -srm), sh: $(readlink /bin/sh 2>/dev/null || echo /bin/sh)"
-./united install "$@"
-tests/selftest.sh
+failed=
+# shellcheck disable=SC2086
+./united install $specs || failed=yes
+# Report on whatever did install, even if something failed.
+tests/selftest.sh || failed=yes
+[ -z "$failed" ]
