@@ -363,6 +363,11 @@ united_install_one() (
     # Builds are not relocatable, so they happen in place: keep the
     # previous install aside, and bring it back if this one fails.
     _u_old=$UNITED_ROOT.old
+    # An earlier install was interrupted: its predecessor is in .old.
+    if [ -f "$_u_old/.united" ] && ! united_is_installed; then
+        rm -rf "$UNITED_ROOT"
+        mv "$_u_old" "$UNITED_ROOT"
+    fi
     rm -rf "$_u_old" "$UNITED_BUILD"
     if united_is_installed; then
         mv "$UNITED_ROOT" "$_u_old"
