@@ -14,6 +14,12 @@ guile_install() {
     fi
     united_step "patch R7RS export renames" \
         patch -p1 -i "$UNITED_HOME/lib/patches/guile-r7rs-export-rename.patch"
+    # Guile needs a Boehm GC built with threads: FreeBSD has it apart.
+    if pkg-config --exists bdw-gc-threaded 2>/dev/null; then
+        BDW_GC_CFLAGS=$(pkg-config --cflags bdw-gc-threaded)
+        BDW_GC_LIBS=$(pkg-config --libs bdw-gc-threaded)
+        export BDW_GC_CFLAGS BDW_GC_LIBS
+    fi
     # Guile's C predates C23, the default of GCC 15.
     united_step "configure" ./configure --prefix="$UNITED_ROOT" --disable-static \
         CFLAGS="${CFLAGS:--g -O2} -std=gnu17"
