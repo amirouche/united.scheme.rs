@@ -13,8 +13,13 @@ loko_akku_sha256=ca95f9c90ba52144979301bd8c9363e635a711629af8e8b0fec07a54abac0ef
 loko_requires=xz
 
 loko_unsupported() {
-    [ "$(uname -s)-$(uname -m)" = Linux-x86_64 ] && return 1
-    echo "Loko runs on x86-64 Linux only"
+    if [ "$(uname -s)-$(uname -m)" != Linux-x86_64 ]; then
+        echo "Loko runs on x86-64 Linux only"
+    elif united_musl; then
+        echo "the prebuilt Akku needs glibc, this system uses musl"
+    else
+        return 1
+    fi
 }
 
 loko_install() {
@@ -41,6 +46,9 @@ loko_install() {
         cp "$UNITED_PREFIX/loko/stable/bin/loko" loko-prebuilt
     fi
     united_step "fetch libraries" akku install
+    # akku install made .akku/env newer than loko-prebuilt: without
+    # this, make would rebuild loko-prebuilt with Chez Scheme.
+    touch loko-prebuilt
     united_step "build" united_make PREFIX="$UNITED_ROOT"
     united_step "install" united_make PREFIX="$UNITED_ROOT" install
     if [ "$1" = stable ]; then
