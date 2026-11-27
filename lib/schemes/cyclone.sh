@@ -7,6 +7,13 @@ cyclone_stable=v0.36.0
 cyclone_url=https://github.com/justinethier/cyclone
 cyclone_bootstrap_url=https://github.com/justinethier/cyclone-bootstrap
 
+# Cyclone builds on FreeBSD, but the programs it compiles crash in its
+# garbage collector ("gc_move: bad tag").
+cyclone_unsupported() {
+    [ "$(uname -s)" = FreeBSD ] || return 1
+    echo "compiled programs crash in Cyclone's GC on FreeBSD"
+}
+
 cyclone_install() {
     if [ "$1" = stable ]; then
         united_step "clone $cyclone_stable" united_git_clone "$cyclone_bootstrap_url" src "$cyclone_stable"
