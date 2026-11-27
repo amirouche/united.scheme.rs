@@ -578,7 +578,8 @@ united_library_list() {
 #
 # 1. sh lists the .sld files;
 # 2. runners/SCHEME.scm + runners/generate.scm, run by that Scheme,
-#    read them and write checks.scm, importing every ~check- export;
+#    read them and write checks.scm, importing every ~check- export
+#    (inputs in UNITED_CHECK_* variables);
 # 3. runners/harness.scm is appended, and checks.scm runs.
 # shellcheck disable=SC2030,SC2031
 united_check_selected() (
@@ -590,7 +591,11 @@ united_check_selected() (
     rm -f "$UNITED_WORK/checks.scm"
 
     UNITED_PROGRAM=$UNITED_WORK/generate.scm
-    "${UNITED_FN}_exec" "$UNITED_SPEC" "$UNITED_WORK/libraries.scm" "$UNITED_WORK/checks.scm" \
+    UNITED_CHECK_LABEL=$UNITED_SPEC
+    UNITED_CHECK_LIBRARIES=$UNITED_WORK/libraries.scm
+    UNITED_CHECK_OUTPUT=$UNITED_WORK/checks.scm
+    export UNITED_CHECK_LABEL UNITED_CHECK_LIBRARIES UNITED_CHECK_OUTPUT
+    "${UNITED_FN}_exec" \
         || { united_err "$UNITED_SPEC: could not generate checks"; exit 1; }
     cat "$UNITED_HOME/runners/harness.scm" >>"$UNITED_WORK/checks.scm"
 
