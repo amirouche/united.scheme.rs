@@ -1,0 +1,5 @@
+(library (fail a)
+  (export ~check-fail-a-ok helper)
+  (import (chezscheme))
+  (define (helper) #t)
+  (define (~check-fail-a-ok) (helper)))
