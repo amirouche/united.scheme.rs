@@ -1,6 +1,6 @@
 # GNU Guile: https://www.gnu.org/software/guile/
-guile_stable=3.0.10
-guile_sha256=2dbdbc97598b2faf31013564efb48e4fed44131d28e996c26abe8a5b23b56c2a
+guile_stable=3.0.11
+guile_sha256=3c9c16972a73bb792752f2e4f1cce7212d7638d5494b5f7e8e19f3819dbf3a19
 guile_url=https://git.savannah.gnu.org/git/guile.git
 
 guile_install() {
