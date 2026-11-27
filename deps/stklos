@@ -3,7 +3,7 @@
 # The git channel also needs the autotools.
 debian  autoconf automake libtool
 fedora  autoconf automake libtool
-alpine  autoconf automake libtool
+alpine  autoconf automake libtool linux-headers
 arch    autoconf automake libtool
 suse    autoconf automake libtool
 macos   autoconf automake libtool

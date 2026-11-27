@@ -15,7 +15,12 @@ stklos_install() {
     # STklos's C predates C23, the default of GCC 15.
     united_step "configure" ./configure --prefix="$UNITED_ROOT" \
         CFLAGS="${CFLAGS:--g -O2} -std=gnu17"
-    united_step "build" united_make -j"$(united_jobs)"
+    # Sub-makes call the system make, which on the BSDs rejects GNU
+    # make's jobserver flags: build serially there.
+    case $(uname -s) in
+        *BSD|DragonFly) united_step "build" united_make ;;
+        *) united_step "build" united_make -j"$(united_jobs)" ;;
+    esac
     united_step "install" united_make install
     if [ "$1" = stable ]; then
         united_mark_installed "$stklos_stable"
