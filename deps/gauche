@@ -1,0 +1,12 @@
+# System packages for gauche, in addition to deps/base.
+# Unverified until CI covers it.
+# The git channel also needs autoconf.
+debian  zlib1g-dev autoconf
+fedora  zlib-devel autoconf
+alpine  zlib-dev autoconf
+arch    zlib autoconf
+suse    zlib-devel autoconf
+macos   autoconf
+freebsd autoconf
+openbsd autoconf%2.72
+netbsd  autoconf
