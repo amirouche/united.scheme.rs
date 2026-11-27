@@ -8,11 +8,8 @@ chicken_url=https://code.call-cc.org/git/chicken-core.git
 
 chicken_install() {
     if [ "$1" = stable ]; then
-        chicken_tarball=chicken-$chicken_stable.tar.gz
-        united_step "download $chicken_stable" united_fetch \
-            "https://code.call-cc.org/releases/$chicken_stable/$chicken_tarball" "$chicken_tarball"
-        united_step "verify checksum" united_sha256_check "$chicken_tarball" "$chicken_sha256"
-        united_step "unpack" tar xzf "$chicken_tarball"
+        united_tarball "https://code.call-cc.org/releases/$chicken_stable/chicken-$chicken_stable.tar.gz" \
+            "$chicken_sha256"
         cd "chicken-$chicken_stable" || exit 1
         united_step "configure" ./configure --prefix "$UNITED_ROOT"
     else

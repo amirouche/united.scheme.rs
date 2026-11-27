@@ -12,6 +12,9 @@
 #     NAME_exec ARGS...        run $UNITED_PROGRAM with $UNITED_DIRS
 #     NAME_repl                start a REPL with $UNITED_DIRS
 #     NAME_version             print the implementation's version
+#     NAME_unsupported CHANNEL optional: print why CHANNEL cannot be
+#                              installed on this machine and return 0,
+#                              or return 1 when it can
 
 UNITED_ISSUES=https://github.com/amirouche/united.scheme.rs/issues
 UNITED_CHANNELS="stable git"
@@ -24,7 +27,7 @@ united_usage() {
     cat <<EOF
 usage:
   united shell [-- COMMAND ...]       start \$SHELL (or COMMAND) with united on PATH
-  united available                    list supported Schemes
+  united available [--all | CHANNEL]  list the Schemes this machine supports
   united installed                    list installed Schemes
   united install SCHEME[@CHANNEL] ... build and install (CHANNEL: stable, git)
   united prefix                       print the install prefix
@@ -64,10 +67,33 @@ united_init() {
     export UNITED_PREFIX UNITED_HOME
 }
 
-united_available() {
+united_schemes() {
     for _u_file in "$UNITED_HOME"/lib/schemes/*.sh; do
         _u_name=${_u_file##*/}
         printf '%s\n' "${_u_name%.sh}"
+    done
+}
+
+# united_unsupported SPEC: print why SPEC cannot be installed here and
+# return 0, or return 1 when it can.
+united_unsupported() (
+    united_select "$1"
+    if command -v "${UNITED_FN}_unsupported" >/dev/null 2>&1; then
+        "${UNITED_FN}_unsupported" "$UNITED_CHANNEL"
+    else
+        return 1
+    fi
+)
+
+# united available [--all | CHANNEL]: the Schemes whose CHANNEL
+# (default: stable) can be installed on this machine, or all of them.
+united_available() {
+    _u_channel=${1:-stable}
+    for _u_scheme in $(united_schemes); do
+        if [ "$_u_channel" = --all ] \
+                || ! united_unsupported "$_u_scheme@$_u_channel" >/dev/null; then
+            printf '%s\n' "$_u_scheme"
+        fi
     done
 }
 
@@ -156,6 +182,24 @@ united_git_clone() {
     fi
 }
 
+# Unpack a .tar.gz into the current directory; `tar z` is not POSIX.
+united_unpack() {
+    gzip -dc "$1" | tar xf -
+}
+
+# united_tarball URL SHA256: download, verify and unpack in the cwd.
+united_tarball() {
+    _u_tarball=${1##*/}
+    united_step "download $_u_tarball" united_fetch "$1" "$_u_tarball"
+    united_step "verify checksum" united_sha256_check "$_u_tarball" "$2"
+    united_step "unpack" united_unpack "$_u_tarball"
+}
+
+# united_git_version: marker text for a git build, run in its checkout.
+united_git_version() {
+    printf 'git-%s\n' "$(git rev-parse --short HEAD)"
+}
+
 # Quote one word for eval.
 united_quote() {
     printf "'%s'" "$(printf '%s' "$1" | sed "s/'/'\\\\''/g")"
@@ -213,7 +257,7 @@ united_require_installed() {
 }
 
 united_installed() {
-    for _u_scheme in $(united_available); do
+    for _u_scheme in $(united_schemes); do
         for _u_channel in $UNITED_CHANNELS; do
             _u_marker=$UNITED_PREFIX/$_u_scheme/$_u_channel/.united
             if [ -f "$_u_marker" ]; then
@@ -371,6 +415,10 @@ united_install_one() (
     eval "UNITED_REQUIRES=\${${UNITED_FN}_requires:-}"
     export UNITED_ROOT UNITED_BUILD UNITED_LOG
 
+    if _u_why=$(united_unsupported "$UNITED_SPEC"); then
+        united_say "* $UNITED_SPEC is not supported here ($(uname -s) $(uname -m)): $_u_why"
+        exit 1
+    fi
     united_say "* Installing $UNITED_SPEC into $UNITED_ROOT"
     united_preflight || exit 1
 
@@ -466,6 +514,26 @@ united_parse_targets() {
         fi
         shift
     done
+}
+
+# Copy each of $UNITED_DIRS to $UNITED_WORK/src/N, for Schemes that
+# write files next to the libraries or need them renamed; sets
+# UNITED_COPIES to the colon-separated copies, in the same order.
+united_copy_dirs() {
+    rm -rf "$UNITED_WORK/src"
+    UNITED_COPIES=
+    _u_n=0
+    _u_ifs=$IFS
+    IFS=:
+    set -f
+    for _u_dir in $UNITED_DIRS; do
+        _u_n=$((_u_n + 1))
+        mkdir -p "$UNITED_WORK/src/$_u_n"
+        cp -Rp "$_u_dir/." "$UNITED_WORK/src/$_u_n/"
+        UNITED_COPIES=${UNITED_COPIES:+$UNITED_COPIES:}$UNITED_WORK/src/$_u_n
+    done
+    set +f
+    IFS=$_u_ifs
 }
 
 # Per-project scratch space for generated and compiled files.
@@ -600,7 +668,7 @@ united_main() {
     case $1 in
         -h|--help|help) united_usage ;;
         shell) shift; united_shell "$@" ;;
-        available) united_available ;;
+        available) shift; united_available "$@" ;;
         installed) united_installed ;;
         install) shift; united_install "$@" ;;
         prefix) united_say "$UNITED_PREFIX" ;;
