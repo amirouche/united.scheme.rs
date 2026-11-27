@@ -12,7 +12,9 @@ guile_install() {
         cd src || exit 1
         united_step "autogen" sh autogen.sh
     fi
-    united_step "configure" ./configure --prefix="$UNITED_ROOT" --disable-static
+    # Guile's C predates C23, the default of GCC 15.
+    united_step "configure" ./configure --prefix="$UNITED_ROOT" --disable-static \
+        CFLAGS="${CFLAGS:--g -O2} -std=gnu17"
     united_step "build" united_make -j"$(united_jobs)"
     united_step "install" united_make install
     if [ "$1" = stable ]; then
