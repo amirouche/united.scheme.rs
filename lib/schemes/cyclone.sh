@@ -19,7 +19,8 @@ cyclone_install() {
     cd src || exit 1
     # The generated C predates C23, the default of GCC 15. These flags
     # are also baked in for compiling user programs.
-    CYC_GCC_OPT_FLAGS="-O2 -std=gnu17"
+    # Some systems keep Concurrency Kit's headers out of the default path.
+    CYC_GCC_OPT_FLAGS="-O2 -std=gnu17 $(pkg-config --cflags ck 2>/dev/null || true)"
     export CYC_GCC_OPT_FLAGS
     united_step "build" united_make -j"$(united_jobs)" PREFIX="$UNITED_ROOT"
     united_step "install" united_make PREFIX="$UNITED_ROOT" install
@@ -40,14 +41,12 @@ cyclone_exec() {
     cyclone_program=$UNITED_WORK/bin/${UNITED_PROGRAM##*/}
     cp "$UNITED_PROGRAM" "$cyclone_program"
     cyclone_flags=$(UNITED_DIRS=$UNITED_COPIES; united_dir_words -I)
-    eval "set -- $cyclone_flags \"\$cyclone_program\" \"\$@\""
-    "$UNITED_ROOT/bin/cyclone" "$@" >"$UNITED_WORK/compile.log" 2>&1 || {
+    # Compile with the include flags only; the arguments are the program's.
+    if ! (eval "set -- $cyclone_flags"; "$UNITED_ROOT/bin/cyclone" "$@" "$cyclone_program") \
+            >"$UNITED_WORK/compile.log" 2>&1; then
         cat "$UNITED_WORK/compile.log" >&2
         return 1
-    }
-    # Drop the compile arguments, keep the program's.
-    while [ "$1" != "$cyclone_program" ]; do shift; done
-    shift
+    fi
     "${cyclone_program%.*}" "$@"
 }
 
