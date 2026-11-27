@@ -5,7 +5,7 @@
 # already had these; not yet checked on a clean system. Other lines are
 # unverified.
 debian  git make gcc libc6-dev curl ca-certificates
-fedora  git make gcc glibc-devel curl
+fedora  git make gcc glibc-devel tar findutils
 alpine  git make gcc musl-dev curl
 arch    git make gcc curl
 suse    git make gcc curl
