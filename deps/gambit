@@ -1,0 +1,11 @@
+# System packages for gambit, in addition to deps/base.
+# Its build may regenerate configure, which needs autoconf.
+debian  autoconf
+fedora  autoconf
+alpine  autoconf
+arch    autoconf
+suse    autoconf
+macos   autoconf
+freebsd autoconf
+openbsd autoconf%2.72
+netbsd  autoconf
