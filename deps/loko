@@ -1,0 +1,7 @@
+# System packages for loko, in addition to deps/base.
+# Unverified until CI covers it.
+debian  xz-utils
+fedora  xz
+alpine  xz
+arch    xz
+suse    xz
