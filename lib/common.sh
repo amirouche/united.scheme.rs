@@ -123,6 +123,29 @@ united_os() {
     esac
 }
 
+# Libraries from Homebrew, pkg or pkgsrc live outside the compiler's
+# default search path: point the compilers and pkg-config at them, for
+# builds and for Schemes that compile programs (cyclone, chicken).
+united_toolchain_env() {
+    case $(uname -s) in
+        Darwin) _u_pkg=$(brew --prefix 2>/dev/null) || _u_pkg= ;;
+        FreeBSD|OpenBSD|DragonFly) _u_pkg=/usr/local ;;
+        NetBSD) _u_pkg=/usr/pkg ;;
+        *) _u_pkg= ;;
+    esac
+    [ -n "$_u_pkg" ] && [ -d "$_u_pkg/include" ] || return 0
+    C_INCLUDE_PATH=$_u_pkg/include${C_INCLUDE_PATH:+:$C_INCLUDE_PATH}
+    CPLUS_INCLUDE_PATH=$_u_pkg/include${CPLUS_INCLUDE_PATH:+:$CPLUS_INCLUDE_PATH}
+    LIBRARY_PATH=$_u_pkg/lib${LIBRARY_PATH:+:$LIBRARY_PATH}
+    PKG_CONFIG_PATH=$_u_pkg/lib/pkgconfig${PKG_CONFIG_PATH:+:$PKG_CONFIG_PATH}
+    export C_INCLUDE_PATH CPLUS_INCLUDE_PATH LIBRARY_PATH PKG_CONFIG_PATH
+}
+
+# Linux with musl libc, e.g. Alpine: glibc binaries do not run.
+united_musl() {
+    [ "$(uname -s)" = Linux ] && ls /lib/ld-musl-* >/dev/null 2>&1
+}
+
 united_jobs() {
     if [ -n "${UNITED_JOBS:-}" ]; then
         echo "$UNITED_JOBS"
@@ -669,6 +692,7 @@ united_shell() {
 
 united_main() {
     united_init
+    united_toolchain_env
     [ $# -gt 0 ] || { united_usage >&2; exit 1; }
     case $1 in
         -h|--help|help) united_usage ;;
