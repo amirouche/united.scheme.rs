@@ -31,8 +31,8 @@ what is described in the next section.
 
 ## Usage
 
-`united` is a POSIX shell script: it runs with any `sh` on Linux, the
-BSDs and macOS.
+`united` is a POSIX shell script, meant to run with any `sh` on Linux,
+the BSDs and macOS. So far it is tested with dash and bash on Linux.
 
 ```
 united shell [-- COMMAND ...]
