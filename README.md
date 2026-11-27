@@ -31,24 +31,42 @@ what is described in the next section.
 
 ## Usage
 
+`united` is a POSIX shell script: it runs with any `sh` on Linux, the
+BSDs and macOS.
+
 ```
-# united all check [DIRECTORY ...]
-# united SCHEME check [DIRECTORY ...]
-# united SCHEME exec [DIRECTORY ...] PROGRAM [-- EXTRA ...]
-# united SCHEME repl [DIRECTORY ...]
-# united SCHEME version
-# united available
-# united install SCHEME ...
-# united prefix [DIRECTORY]
+united shell [-- COMMAND ...]
+united available
+united installed
+united install SCHEME[@CHANNEL] ...      # CHANNEL: stable (default) or git
+united prefix
+united SCHEME[@CHANNEL] exec [DIRECTORY ...] PROGRAM [-- ARGUMENT ...]
+united SCHEME[@CHANNEL] repl [DIRECTORY ...]
+united SCHEME[@CHANNEL] check [DIRECTORY ...]
+united SCHEME[@CHANNEL] version
+united all check [DIRECTORY ...]
 ```
+
+Schemes are installed under `$UNITED_PREFIX` (default
+`~/.local/opt/united`), shared by all projects, as
+`PREFIX/SCHEME/CHANNEL/`. Inside `united shell`, each install is on
+`PATH` as `SCHEME` or `SCHEME-git`. Generated and compiled files go to
+`.united/` in the current directory.
+
+`check` runs every exported procedure whose name starts with `~check-`
+in the `define-library` forms found under the directories. A check
+fails when it raises or returns `#f`.
 
 ## Getting started
 
 ```sh
-git clone git@github.com:amirouche/united.scheme.rs.git
+git clone https://github.com/amirouche/united.scheme.rs.git
 cd united.scheme.rs/
-./venv
-united.scm available | xargs united.scm install
-united chibi exec tests/ tests/hello.scm -- azul 2006
-united all check tests/
+./united shell
+united install chibi chez chicken
+united chibi exec tests/passing/ tests/passing/hello.scm -- azul 2006
+united all check tests/passing/
 ```
+
+If a build fails, `united` prints the end of the log, the system
+packages to install for your OS, and where to report the problem.
