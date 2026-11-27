@@ -9,8 +9,10 @@ chez_install() {
         united_step "clone" united_git_clone "$chez_url" src
     fi
     cd src || exit 1
+    # configure defaults to gcc on some systems, e.g. FreeBSD where the
+    # compiler is clang: use the system's cc unless CC says otherwise.
     united_step "configure" ./configure --threads --disable-x11 --disable-curses \
-        --installprefix="$UNITED_ROOT"
+        --installprefix="$UNITED_ROOT" CC="${CC:-cc}"
     united_step "build" united_make -j"$(united_jobs)"
     united_step "install" united_make install
     if [ "$1" = stable ]; then
