@@ -1,0 +1,11 @@
+# System packages for gerbil, in addition to deps/base.
+# Unverified until CI covers it.
+debian  libssl-dev zlib1g-dev libsqlite3-dev
+fedora  openssl-devel zlib-devel sqlite-devel
+alpine  openssl-dev zlib-dev sqlite-dev linux-headers
+arch    openssl zlib sqlite
+suse    libopenssl-devel zlib-devel sqlite3-devel
+macos   openssl@3 sqlite
+freebsd sqlite3
+openbsd sqlite3
+netbsd  sqlite3
