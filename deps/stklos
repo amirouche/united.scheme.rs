@@ -1,0 +1,12 @@
+# System packages for stklos, in addition to deps/base.
+# Unverified until CI covers it.
+# The git channel also needs the autotools.
+debian  autoconf automake libtool
+fedora  autoconf automake libtool
+alpine  autoconf automake libtool
+arch    autoconf automake libtool
+suse    autoconf automake libtool
+macos   autoconf automake libtool
+freebsd autoconf automake libtool
+openbsd autoconf%2.72 automake%1.16 libtool
+netbsd  autoconf automake libtool
