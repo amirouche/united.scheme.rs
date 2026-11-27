@@ -8,7 +8,12 @@ racket_install() {
         united_tarball "https://download.racket-lang.org/releases/$racket_stable/installers/racket-minimal-$racket_stable-src.tgz" \
             "$racket_sha256"
         cd "racket-$racket_stable/src" || exit 1
-        united_step "configure" ./configure --prefix="$UNITED_ROOT"
+        # On macOS, --prefix needs --enable-macprefix.
+        if [ "$(uname -s)" = Darwin ]; then
+            united_step "configure" ./configure --prefix="$UNITED_ROOT" --enable-macprefix
+        else
+            united_step "configure" ./configure --prefix="$UNITED_ROOT"
+        fi
         united_step "build" united_make -j"$(united_jobs)"
         united_step "install" united_make install
     else
