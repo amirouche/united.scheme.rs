@@ -1,0 +1,11 @@
+# System packages for sagittarius, in addition to deps/base.
+# Unverified until CI covers it.
+debian  cmake libgc-dev libffi-dev zlib1g-dev libssl-dev
+fedora  cmake gc-devel libffi-devel zlib-devel openssl-devel
+alpine  cmake gc-dev libffi-dev zlib-dev openssl-dev
+arch    cmake gc libffi zlib openssl
+suse    cmake gc-devel libffi-devel zlib-devel libopenssl-devel
+macos   cmake bdw-gc libffi openssl@3
+freebsd cmake boehm-gc-threaded libffi
+openbsd cmake boehm-gc libffi
+netbsd  cmake boehm-gc libffi
