@@ -3,6 +3,15 @@ racket_stable=9.3
 racket_sha256=19bdc4f9507737e7f4a11b6411d184683c336b5942d0700ddaf2f4c54d639146
 racket_url=https://github.com/racket/racket
 
+# Building from git copies the default package catalogs, and fails on
+# the PLaneT compatibility one, which lists a package with an invalid
+# name, "planet-tomcoiro-Doodle Draw1". Remove this once
+# https://planet-compats.racket-lang.org/pkgs no longer has it.
+racket_unsupported() {
+    [ "$1" = git ] || return 1
+    echo "the git build fails on an invalid entry in Racket's PLaneT package catalog"
+}
+
 racket_install() {
     if [ "$1" = stable ]; then
         united_tarball "https://download.racket-lang.org/releases/$racket_stable/installers/racket-minimal-$racket_stable-src.tgz" \
