@@ -4,6 +4,14 @@
 gerbil_stable=v0.18.2
 gerbil_url=https://github.com/mighty-gerbils/gerbil
 
+# Not yet working on FreeBSD: after fixes for make, autoconf, memory
+# and gcc, the build was still running when CI's six hours ran out,
+# in an emulated VM; whether it hangs or is only slow is unknown.
+gerbil_unsupported() {
+    [ "$(uname -s)" = FreeBSD ] || return 1
+    echo "the build did not finish within six hours on FreeBSD"
+}
+
 gerbil_install() {
     if [ "$1" = stable ]; then
         united_step "clone $gerbil_stable" united_git_clone "$gerbil_url" src "$gerbil_stable"
