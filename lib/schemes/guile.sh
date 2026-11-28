@@ -20,9 +20,11 @@ guile_install() {
         BDW_GC_LIBS=$(pkg-config --libs bdw-gc-threaded)
         export BDW_GC_CFLAGS BDW_GC_LIBS
     fi
-    # Guile's C predates C23, the default of GCC 15.
+    # Guile's C predates C23, the default of GCC 15. With GCC 16 and
+    # the link-time optimization configure enables by default, the new
+    # guile aborts while bootstrapping (Fedora); Gentoo disables it too.
     united_step "configure" ./configure --prefix="$UNITED_ROOT" --disable-static \
-        CFLAGS="${CFLAGS:--g -O2} -std=gnu17"
+        --disable-lto CFLAGS="${CFLAGS:--g -O2} -std=gnu17"
     united_step "build" united_make -j"$(united_jobs)"
     united_step "install" united_make install
     if [ "$1" = stable ]; then
