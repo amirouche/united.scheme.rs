@@ -11,6 +11,15 @@ gerbil_install() {
         united_step "clone" united_git_clone "$gerbil_url" src
     fi
     cd src || exit 1
+    # Gerbil's build.sh runs make on Gambit, which needs GNU make, and
+    # ignores its failure: on the BSDs, put gmake first as make.
+    if command -v gmake >/dev/null 2>&1 && ! make --version 2>/dev/null | grep GNU >/dev/null; then
+        mkdir -p ../bin
+        printf '#!/bin/sh\nexec gmake "$@"\n' >../bin/make
+        chmod +x ../bin/make
+        PATH=$(cd ../bin && pwd):$PATH
+        export PATH
+    fi
     united_step "configure" ./configure --prefix="$UNITED_ROOT"
     GERBIL_BUILD_CORES=$(united_jobs)
     export GERBIL_BUILD_CORES
