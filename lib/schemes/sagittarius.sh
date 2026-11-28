@@ -20,9 +20,15 @@ sagittarius_install() {
         cd src || exit 1
         united_step "generate" sh dist.sh gen
     fi
-    # Sagittarius defines its own roundeven, which C23, the default of
-    # GCC 15, declares in math.h.
-    united_step "configure" env CFLAGS="${CFLAGS:-} -std=gnu17" \
+    # 0.9.15 always defines its own roundeven, which clashes with the
+    # one math.h declares under C23, the default of GCC 15. Git uses
+    # libm's when there is one, and needs it declared before C23.
+    if [ "$1" = stable ]; then
+        sagittarius_cflags=-std=gnu17
+    else
+        sagittarius_cflags=-D_GNU_SOURCE
+    fi
+    united_step "configure" env CFLAGS="${CFLAGS:-} $sagittarius_cflags" \
         cmake . -DCMAKE_INSTALL_PREFIX="$UNITED_ROOT"
     united_step "build" united_make -j"$(united_jobs)"
     united_step "install" united_make install
