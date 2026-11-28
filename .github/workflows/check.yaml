@@ -5,6 +5,8 @@ name: check
 # skipped by tests/ci.sh. Stable versions on every push; the weekly
 # run, or a manual run with "git" checked, also builds git channels.
 # Keep the scheme lists in sync with lib/schemes/.
+# Jobs stop after 4 hours (6 with git channels, GitHub's maximum):
+# the slowest, Gerbil on macOS, takes almost 3.
 
 on:
   push:
@@ -25,6 +27,7 @@ jobs:
   linux:
     name: ${{ matrix.image }} ${{ matrix.scheme }}
     runs-on: ubuntu-latest
+    timeout-minutes: ${{ (github.event_name == 'schedule' || inputs.git) && 360 || 240 }}
     strategy:
       fail-fast: false
       matrix:
@@ -68,6 +71,7 @@ jobs:
   macos:
     name: macos-arm64 ${{ matrix.scheme }}
     runs-on: macos-latest
+    timeout-minutes: ${{ (github.event_name == 'schedule' || inputs.git) && 360 || 240 }}
     strategy:
       fail-fast: false
       matrix:
@@ -101,6 +105,7 @@ jobs:
   freebsd:
     name: freebsd ${{ matrix.scheme }}
     runs-on: ubuntu-latest
+    timeout-minutes: ${{ (github.event_name == 'schedule' || inputs.git) && 360 || 240 }}
     strategy:
       fail-fast: false
       matrix:
@@ -125,8 +130,6 @@ jobs:
         uses: vmactions/freebsd-vm@v1
         with:
           usesh: true
-          # The 6 GB default is too little for Gerbil's parallel compiles.
-          mem: 12288
           envs: GIT_FLAG
           # The prefix lives in the checkout, which is copied back.
           run: UNITED_PREFIX=$PWD/.prefix sh tests/ci.sh --deps $GIT_FLAG ${{ matrix.scheme }}
