@@ -15,8 +15,10 @@ while [ -h "$united_self" ]; do
     esac
 done
 UNITED_HOME=$(cd "$(dirname "$united_self")" && pwd -P)
+UNITED_SELF=$UNITED_HOME/united
 unset united_self united_link
 
+. "$UNITED_HOME/lib/home.sh"
 . "$UNITED_HOME/lib/common.sh"
 
 united_cli_arguments_dispatch "$@"

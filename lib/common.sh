@@ -68,15 +68,10 @@ united_env_prefix_init() {
         /*) ;;
         *) united_ui_error_exit "UNITED_PREFIX must be an absolute path: $UNITED_PREFIX" ;;
     esac
-    export UNITED_PREFIX UNITED_HOME
+    export UNITED_PREFIX UNITED_HOME UNITED_SELF
 }
 
-united_scheme_all_list() {
-    for _united_scheme_all_file in "$UNITED_HOME"/lib/schemes/*.sh; do
-        _united_scheme_all_name=${_united_scheme_all_file##*/}
-        printf '%s\n' "${_united_scheme_all_name%.sh}"
-    done
-}
+united_scheme_all_list() { united_home_schemes_list; }
 
 # united_scheme_spec_explain_unsupported SPEC: print why SPEC cannot be installed here and
 # return 0, or return 1 when it can.
@@ -269,10 +264,9 @@ united_scheme_spec_select() {
     case $UNITED_SCHEME in
         ''|*/*|.*) united_ui_error_exit "unknown scheme '$UNITED_SCHEME'" ;;
     esac
-    [ -f "$UNITED_HOME/lib/schemes/$UNITED_SCHEME.sh" ] \
+    united_home_scheme_check "$UNITED_SCHEME" \
         || united_ui_error_exit "unknown scheme '$UNITED_SCHEME', see: united available"
-    # shellcheck source=/dev/null
-    . "$UNITED_HOME/lib/schemes/$UNITED_SCHEME.sh"
+    united_home_scheme_load "$UNITED_SCHEME"
     UNITED_FN=$(printf '%s' "$UNITED_SCHEME" | tr - _)
     UNITED_ROOT=$UNITED_PREFIX/$UNITED_SCHEME/$UNITED_CHANNEL
     UNITED_SPEC=$UNITED_SCHEME@$UNITED_CHANNEL
@@ -323,20 +317,17 @@ united_build_step_run() {
 # the current OS in deps/base and deps/SCHEME, on one line.
 united_deps_packages_list() {
     _united_deps_packages_os=$(united_host_os_print)
-    _united_deps_packages_files=$UNITED_HOME/deps/base
-    for _united_deps_packages_scheme in "$@"; do
-        _united_deps_packages_files="$_united_deps_packages_files $UNITED_HOME/deps/$_united_deps_packages_scheme"
-    done
-    for _united_deps_packages_file in $_united_deps_packages_files; do
-        [ -f "$_united_deps_packages_file" ] || continue
-        sed -n "s/^${_united_deps_packages_os}[[:space:]][[:space:]]*//p" "$_united_deps_packages_file"
+    for _united_deps_packages_scheme in base "$@"; do
+        united_home_file_check "deps/$_united_deps_packages_scheme" || continue
+        united_home_file_print "deps/$_united_deps_packages_scheme" \
+            | sed -n "s/^${_united_deps_packages_os}[[:space:]][[:space:]]*//p"
     done | tr ' ' '\n' | sed '/^$/d' | sort -u | tr '\n' ' ' | sed 's/ $//'
 }
 
 # united deps [SCHEME ...]: packages for this OS, for scripts and CI.
 united_deps_packages_print() {
     for _united_deps_packages_scheme in "$@"; do
-        [ -f "$UNITED_HOME/lib/schemes/$_united_deps_packages_scheme.sh" ] \
+        united_home_scheme_check "$_united_deps_packages_scheme" \
             || united_ui_error_exit "unknown scheme '$_united_deps_packages_scheme', see: united available"
     done
     _united_deps_packages_pkgs=$(united_deps_packages_list "$@")
@@ -369,7 +360,7 @@ united_deps_hint_print() {
         united_ui_message_print "    $_united_deps_hint_cmd $_united_deps_hint_pkgs"
         [ "$_united_deps_hint_os" = macos ] && united_ui_message_print "    xcode-select --install"
     else
-        united_ui_message_print "  No dependency list for '$_united_deps_hint_os' yet: see deps/ in $UNITED_HOME."
+        united_ui_message_print "  No dependency list for '$_united_deps_hint_os' yet: see deps/ in the united sources."
     fi
     united_ui_message_print ""
 }
@@ -419,7 +410,7 @@ united_install_scheme_mark() {
 united_install_spec_ensure() {
     (
         united_scheme_spec_select "$1"
-        united_install_scheme_check || "$UNITED_HOME/united" install "$1"
+        united_install_scheme_check || /bin/sh "$UNITED_SELF" install "$1"
     )
 }
 
@@ -432,7 +423,7 @@ united_install_shim_write() {
     fi
     cat >"$_united_install_shim_shim" <<EOF
 #!/bin/sh
-exec $(united_text_word_quote "$UNITED_HOME/united") $UNITED_SPEC run "\$@"
+exec /bin/sh $(united_text_word_quote "$UNITED_SELF") $UNITED_SPEC run "\$@"
 EOF
     chmod +x "$_united_install_shim_shim"
 }
@@ -613,9 +604,12 @@ united_check_libraries_list() {
 # shellcheck disable=SC2030,SC2031
 united_check_scheme_run() (
     united_run_workdir_prepare
-    _united_check_scheme_header=$UNITED_HOME/runners/$UNITED_SCHEME.scm
-    [ -f "$_united_check_scheme_header" ] || united_ui_error_exit "no check runner for $UNITED_SCHEME"
-    cat "$_united_check_scheme_header" "$UNITED_HOME/runners/generate.scm" >"$UNITED_WORK/generate.scm"
+    united_home_file_check "runners/$UNITED_SCHEME.scm" \
+        || united_ui_error_exit "no check runner for $UNITED_SCHEME"
+    {
+        united_home_file_print "runners/$UNITED_SCHEME.scm"
+        united_home_file_print runners/generate.scm
+    } >"$UNITED_WORK/generate.scm"
     united_check_libraries_list "$UNITED_WORK/libraries.scm"
     rm -f "$UNITED_WORK/checks.scm"
 
@@ -626,7 +620,7 @@ united_check_scheme_run() (
     export UNITED_CHECK_LABEL UNITED_CHECK_LIBRARIES UNITED_CHECK_OUTPUT
     "united_scheme_${UNITED_FN}_exec" \
         || { united_ui_error_print "$UNITED_SPEC: could not generate checks"; exit 1; }
-    cat "$UNITED_HOME/runners/harness.scm" >>"$UNITED_WORK/checks.scm"
+    united_home_file_print runners/harness.scm >>"$UNITED_WORK/checks.scm"
 
     UNITED_PROGRAM=$UNITED_WORK/checks.scm
     "united_scheme_${UNITED_FN}_exec"
@@ -687,7 +681,7 @@ united_shell_session_start() {
     esac
     mkdir -p "$UNITED_PREFIX/bin"
     UNITED_SHELL=1
-    PATH=$UNITED_PREFIX/bin:$UNITED_HOME:$PATH
+    PATH=$(united_home_shell_print_path):$PATH
     export UNITED_SHELL PATH
     if [ $# -gt 0 ]; then
         exec "$@"
