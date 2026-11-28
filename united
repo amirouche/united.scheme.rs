@@ -19,4 +19,4 @@ unset united_self united_link
 
 . "$UNITED_HOME/lib/common.sh"
 
-united_main "$@"
+united_cli_arguments_dispatch "$@"

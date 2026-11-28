@@ -3,12 +3,12 @@
 # Release tarballs carry compiled code for one architecture: x86-64 or
 # aarch64. Building from git needs an installed MIT Scheme, so mit@git
 # bootstraps with mit@stable.
-mit_stable=12.1
-mit_sha256_x86_64=8cfbb21b0e753ab8874084522e4acfec7cadf83e516098e4ab788368b748ae0c
-mit_sha256_aarch64le=708ffec51843adbc77873fc18dd3bafc4bd94c96a8ad5be3010ff591d84a2a8b
-mit_url=https://git.savannah.gnu.org/git/mit-scheme.git
+united_scheme_mit_stable=12.1
+united_scheme_mit_sha256_x86_64=8cfbb21b0e753ab8874084522e4acfec7cadf83e516098e4ab788368b748ae0c
+united_scheme_mit_sha256_aarch64le=708ffec51843adbc77873fc18dd3bafc4bd94c96a8ad5be3010ff591d84a2a8b
+united_scheme_mit_url=https://git.savannah.gnu.org/git/mit-scheme.git
 
-mit_arch() {
+united_scheme_mit_print_arch() {
     case $(uname -m) in
         x86_64|amd64) echo x86-64 ;;
         aarch64|arm64) echo aarch64le ;;
@@ -18,67 +18,67 @@ mit_arch() {
 
 # CI: FreeBSD has no native code interface, and on Apple silicon
 # macOS the native code heap cannot be mapped executable.
-mit_unsupported() {
-    case $(uname -s)-$(mit_arch) in
+united_scheme_mit_explain_unsupported_channel() {
+    case $(uname -s)-$(united_scheme_mit_print_arch) in
         Linux-x86-64|Linux-aarch64le|Darwin-x86-64) return 1 ;;
     esac
     echo "supported on Linux (x86-64, aarch64) and Intel macOS only"
 }
 
-mit_install() {
-    mit_a=$(mit_arch)
+united_scheme_mit_install() {
+    united_scheme_mit_a=$(united_scheme_mit_print_arch)
     if [ "$1" = stable ]; then
-        eval "mit_sum=\$mit_sha256_$(echo "$mit_a" | tr - _)"
-        united_tarball "https://ftp.gnu.org/gnu/mit-scheme/stable.pkg/$mit_stable/mit-scheme-$mit_stable-$mit_a.tar.gz" \
-            "$mit_sum"
-        cd "mit-scheme-$mit_stable/src" || exit 1
+        eval "united_scheme_mit_sum=\$united_scheme_mit_sha256_$(echo "$united_scheme_mit_a" | tr - _)"
+        united_net_tarball_fetch_and_unpack "https://ftp.gnu.org/gnu/mit-scheme/stable.pkg/$united_scheme_mit_stable/mit-scheme-$united_scheme_mit_stable-$united_scheme_mit_a.tar.gz" \
+            "$united_scheme_mit_sum"
+        cd "mit-scheme-$united_scheme_mit_stable/src" || exit 1
     else
-        united_step "install mit@stable to bootstrap" united_require mit@stable
+        united_build_step_run "install mit@stable to bootstrap" united_install_spec_ensure mit@stable
         PATH=$UNITED_PREFIX/mit/stable/bin:$PATH
         export PATH
-        united_step "clone" united_git_clone "$mit_url" src
+        united_build_step_run "clone" united_net_git_clone "$united_scheme_mit_url" src
         cd src/src || exit 1
-        united_step "setup" ./Setup.sh
+        united_build_step_run "setup" ./Setup.sh
     fi
-    united_step "configure" ./configure --prefix="$UNITED_ROOT" --without-x
+    united_build_step_run "configure" ./configure --prefix="$UNITED_ROOT" --without-x
     # The microcode builds with -Werror, which newer compilers trip on.
-    united_step "drop -Werror" sh -c \
+    united_build_step_run "drop -Werror" sh -c \
         'sed "s/ -Werror / /g; s/ -Werror\$//" microcode/Makefile >microcode/Makefile.tmp &&
          mv microcode/Makefile.tmp microcode/Makefile'
-    united_step "build" united_make -j"$(united_jobs)"
-    united_step "install" united_make install
+    united_build_step_run "build" united_host_make_run -j"$(united_host_jobs_print)"
+    united_build_step_run "install" united_host_make_run install
     if [ "$1" = stable ]; then
-        united_mark_installed "$mit_stable"
+        united_install_scheme_mark "$united_scheme_mit_stable"
     else
-        united_mark_installed "$(united_git_version)"
+        united_install_scheme_mark "$(united_build_git_print_version)"
     fi
 }
 
-mit_run() { "$UNITED_ROOT/bin/mit-scheme" "$@"; }
+united_scheme_mit_run() { "$UNITED_ROOT/bin/mit-scheme" "$@"; }
 
 # R7RS libraries are registered with find-scheme-libraries!.
-mit_libraries() {
-    mit_forms=
-    mit_ifs=$IFS
+united_scheme_mit_print_library_forms() {
+    united_scheme_mit_forms=
+    united_scheme_mit_ifs=$IFS
     IFS=:
     set -f
-    for mit_dir in $UNITED_DIRS; do
-        mit_dir=$(printf '%s' "$mit_dir" | sed 's/[\\"]/\\&/g')
-        mit_forms="$mit_forms (find-scheme-libraries! \"$mit_dir\")"
+    for united_scheme_mit_dir in $UNITED_DIRS; do
+        united_scheme_mit_dir=$(printf '%s' "$united_scheme_mit_dir" | sed 's/[\\"]/\\&/g')
+        united_scheme_mit_forms="$united_scheme_mit_forms (find-scheme-libraries! \"$united_scheme_mit_dir\")"
     done
     set +f
-    IFS=$mit_ifs
-    printf '(begin%s)\n' "$mit_forms"
+    IFS=$united_scheme_mit_ifs
+    printf '(begin%s)\n' "$united_scheme_mit_forms"
 }
 
-mit_exec() {
-    mit_run --quiet --no-init-file --eval "$(mit_libraries)" \
+united_scheme_mit_exec() {
+    united_scheme_mit_run --quiet --no-init-file --eval "$(united_scheme_mit_print_library_forms)" \
         --load "$UNITED_PROGRAM" --eval '(exit 0)' -- "$@" </dev/null
 }
 
-mit_repl() { mit_run --no-init-file --eval "$(mit_libraries)"; }
+united_scheme_mit_repl() { united_scheme_mit_run --no-init-file --eval "$(united_scheme_mit_print_library_forms)"; }
 
 # --version prints a banner, then waits for input.
-mit_version() {
-    mit_run --version </dev/null 2>&1 | sed -n 's|^MIT/GNU Scheme \([0-9][^ ]*\).*|\1|p' | sed 1q
+united_scheme_mit_version() {
+    united_scheme_mit_run --version </dev/null 2>&1 | sed -n 's|^MIT/GNU Scheme \([0-9][^ ]*\).*|\1|p' | sed 1q
 }

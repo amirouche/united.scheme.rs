@@ -1,37 +1,37 @@
 # chibi-scheme: https://github.com/ashinn/chibi-scheme
-chibi_stable=0.12
-chibi_url=https://github.com/ashinn/chibi-scheme
+united_scheme_chibi_stable=0.12
+united_scheme_chibi_url=https://github.com/ashinn/chibi-scheme
 
-chibi_install() {
+united_scheme_chibi_install() {
     if [ "$1" = stable ]; then
-        united_step "clone $chibi_stable" united_git_clone "$chibi_url" src "$chibi_stable"
+        united_build_step_run "clone $united_scheme_chibi_stable" united_net_git_clone "$united_scheme_chibi_url" src "$united_scheme_chibi_stable"
     else
-        united_step "clone" united_git_clone "$chibi_url" src
+        united_build_step_run "clone" united_net_git_clone "$united_scheme_chibi_url" src
     fi
     cd src || exit 1
-    united_step "build" united_make -j"$(united_jobs)" PREFIX="$UNITED_ROOT"
-    united_step "install" united_make PREFIX="$UNITED_ROOT" install
+    united_build_step_run "build" united_host_make_run -j"$(united_host_jobs_print)" PREFIX="$UNITED_ROOT"
+    united_build_step_run "install" united_host_make_run PREFIX="$UNITED_ROOT" install
     if [ "$1" = stable ]; then
-        united_mark_installed "$chibi_stable"
+        united_install_scheme_mark "$united_scheme_chibi_stable"
     else
-        united_mark_installed "git-$(git rev-parse --short HEAD)"
+        united_install_scheme_mark "git-$(git rev-parse --short HEAD)"
     fi
 }
 
-chibi_run() {
+united_scheme_chibi_run() {
     LD_LIBRARY_PATH=$UNITED_ROOT/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH} \
     DYLD_LIBRARY_PATH=$UNITED_ROOT/lib${DYLD_LIBRARY_PATH:+:$DYLD_LIBRARY_PATH} \
         "$UNITED_ROOT/bin/chibi-scheme" "$@"
 }
 
-chibi_exec() {
-    eval "set -- $(united_dir_words -I) \"\$UNITED_PROGRAM\" \"\$@\""
-    chibi_run "$@"
+united_scheme_chibi_exec() {
+    eval "set -- $(united_text_dirs_print_words -I) \"\$UNITED_PROGRAM\" \"\$@\""
+    united_scheme_chibi_run "$@"
 }
 
-chibi_repl() {
-    eval "set -- $(united_dir_words -I)"
-    chibi_run "$@"
+united_scheme_chibi_repl() {
+    eval "set -- $(united_text_dirs_print_words -I)"
+    united_scheme_chibi_run "$@"
 }
 
-chibi_version() { chibi_run -V; }
+united_scheme_chibi_version() { united_scheme_chibi_run -V; }
