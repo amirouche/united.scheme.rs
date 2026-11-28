@@ -3,6 +3,10 @@ united_scheme_guile_stable=3.0.11
 united_scheme_guile_sha256=3c9c16972a73bb792752f2e4f1cce7212d7638d5494b5f7e8e19f3819dbf3a19
 united_scheme_guile_url=https://git.savannah.gnu.org/git/guile.git
 
+united_scheme_guile_patch_apply() {
+    united_home_file_print lib/patches/guile-r7rs-export-rename.patch | patch -p1
+}
+
 united_scheme_guile_install() {
     if [ "$1" = stable ]; then
         united_net_tarball_fetch_and_unpack "https://ftp.gnu.org/gnu/guile/guile-$united_scheme_guile_stable.tar.gz" "$united_scheme_guile_sha256"
@@ -13,7 +17,7 @@ united_scheme_guile_install() {
         united_build_step_run "autogen" sh autogen.sh
     fi
     united_build_step_run "patch R7RS export renames" \
-        patch -p1 -i "$UNITED_HOME/lib/patches/guile-r7rs-export-rename.patch"
+        united_scheme_guile_patch_apply
     # Guile needs a Boehm GC built with threads: FreeBSD has it apart.
     if pkg-config --exists bdw-gc-threaded 2>/dev/null; then
         BDW_GC_CFLAGS=$(pkg-config --cflags bdw-gc-threaded)
