@@ -206,8 +206,10 @@ united_git_clone() {
 }
 
 # Unpack a .tar.gz into the current directory; `tar z` is not POSIX.
+# o: do not restore the archive's owners, which fails for root in a
+# user namespace (rootless chroots) and is pointless for build trees.
 united_unpack() {
-    gzip -dc "$1" | tar xf -
+    gzip -dc "$1" | tar xof -
 }
 
 # united_tarball URL SHA256: download, verify and unpack in the cwd.
