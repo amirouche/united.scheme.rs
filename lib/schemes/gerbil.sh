@@ -20,6 +20,12 @@ gerbil_install() {
         PATH=$(cd ../bin && pwd):$PATH
         export PATH
     fi
+    # Gerbil runs "gcc" unless GERBIL_GCC says otherwise: FreeBSD has
+    # only cc (clang). macOS has a gcc, which is clang too.
+    if [ -z "${GERBIL_GCC:-}" ] && ! command -v gcc >/dev/null 2>&1; then
+        GERBIL_GCC=${CC:-cc}
+        export GERBIL_GCC
+    fi
     united_step "configure" ./configure --prefix="$UNITED_ROOT"
     GERBIL_BUILD_CORES=$(united_jobs)
     export GERBIL_BUILD_CORES
