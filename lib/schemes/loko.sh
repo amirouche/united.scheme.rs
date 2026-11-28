@@ -41,7 +41,8 @@ loko_install() {
         cd "loko-$loko_stable" || exit 1
     else
         united_step "install loko@stable to bootstrap" united_require loko@stable
-        united_step "clone" united_git_clone "$loko_url" src
+        # scheme.fail serves dumb HTTP, which cannot do shallow clones.
+        united_step "clone" united_git_clone --full "$loko_url" src
         cd src || exit 1
         cp "$UNITED_PREFIX/loko/stable/bin/loko" loko-prebuilt
     fi
