@@ -11,6 +11,9 @@
 # prompting: run it as root, or on macOS with Homebrew.
 set -eu
 cd "$(dirname "$0")/.."
+# The united under test: UNITED may name a generated single file.
+UNITED=${UNITED:-./united}
+export UNITED
 
 deps=
 git=
@@ -23,11 +26,11 @@ while [ $# -gt 0 ]; do
     shift
 done
 # shellcheck disable=SC2046
-[ $# -gt 0 ] || set -- $(./united available --all)
+[ $# -gt 0 ] || set -- $("$UNITED" available --all)
 
 # Keep the specs this machine supports.
 supported() {
-    ./united available "$2" | grep -x "$1" >/dev/null
+    "$UNITED" available "$2" | grep -x "$1" >/dev/null
 }
 specs=
 schemes=
@@ -52,8 +55,8 @@ fi
 
 if [ -n "$deps" ]; then
     # shellcheck disable=SC2086
-    packages=$(./united deps $schemes)
-    os=$(./united os)
+    packages=$("$UNITED" deps $schemes)
+    os=$("$UNITED" os)
     echo "* Installing system packages for $os: $packages"
     # shellcheck disable=SC2086
     case $os in
@@ -73,7 +76,7 @@ fi
 echo "* $(uname -srm), sh: $(readlink /bin/sh 2>/dev/null || echo /bin/sh)"
 failed=
 # shellcheck disable=SC2086
-./united install $specs || failed=yes
+"$UNITED" install $specs || failed=yes
 # Report on whatever did install, even if something failed.
 tests/selftest.sh || failed=yes
 [ -z "$failed" ]

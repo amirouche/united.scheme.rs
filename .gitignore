@@ -20,3 +20,4 @@ local/
 .#*.scm
 .united/
 .prefix/
+dist/

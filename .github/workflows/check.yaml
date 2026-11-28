@@ -142,3 +142,29 @@ jobs:
             .prefix/log/
             .united/
           if-no-files-found: ignore
+
+  # The single file made by tools/bundle.sh, copied away from the
+  # sources before testing, so that it cannot lean on them. guile
+  # covers the embedded patch, chibi the common path.
+  bundle:
+    name: single-file ${{ matrix.image }} ${{ matrix.scheme }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    strategy:
+      fail-fast: false
+      matrix:
+        image:
+          - debian:stable
+          - alpine:latest
+        scheme:
+          - chibi
+          - guile
+    steps:
+      - uses: actions/checkout@v4
+      - name: Generate united.sh
+        run: sh tools/bundle.sh
+      - name: Build and self test
+        run: |
+          docker run --rm -v "$PWD:/src" -w /src -e UNITED_PREFIX=/src/.prefix \
+            "${{ matrix.image }}" sh -c "cp dist/united.sh /usr/local/bin/united &&
+              UNITED=/usr/local/bin/united sh tests/ci.sh --deps ${{ matrix.scheme }}"
