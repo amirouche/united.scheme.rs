@@ -23,6 +23,8 @@ cyclone_install() {
     CYC_GCC_OPT_FLAGS="-O2 -std=gnu17 $(pkg-config --cflags ck 2>/dev/null || true)"
     # Clang's inlining breaks Cyclone's runtime: compiled programs fail
     # with "bad tag" errors (FreeBSD, macOS, Linux with CC=clang).
+    # Remove -fno-inline once this is fixed upstream:
+    # https://github.com/justinethier/cyclone/issues/569
     if "${CC:-cc}" --version 2>/dev/null | grep -i clang >/dev/null; then
         CYC_GCC_OPT_FLAGS="$CYC_GCC_OPT_FLAGS -fno-inline"
     fi
