@@ -7,13 +7,6 @@ cyclone_stable=v0.36.0
 cyclone_url=https://github.com/justinethier/cyclone
 cyclone_bootstrap_url=https://github.com/justinethier/cyclone-bootstrap
 
-# Cyclone builds on FreeBSD, but the programs it compiles crash in its
-# garbage collector ("gc_move: bad tag").
-cyclone_unsupported() {
-    [ "$(uname -s)" = FreeBSD ] || return 1
-    echo "compiled programs crash in Cyclone's GC on FreeBSD"
-}
-
 cyclone_install() {
     if [ "$1" = stable ]; then
         united_step "clone $cyclone_stable" united_git_clone "$cyclone_bootstrap_url" src "$cyclone_stable"
@@ -28,6 +21,11 @@ cyclone_install() {
     # are also baked in for compiling user programs.
     # Some systems keep Concurrency Kit's headers out of the default path.
     CYC_GCC_OPT_FLAGS="-O2 -std=gnu17 $(pkg-config --cflags ck 2>/dev/null || true)"
+    # Clang's inlining breaks Cyclone's runtime: compiled programs fail
+    # with "bad tag" errors (FreeBSD, macOS, Linux with CC=clang).
+    if "${CC:-cc}" --version 2>/dev/null | grep -i clang >/dev/null; then
+        CYC_GCC_OPT_FLAGS="$CYC_GCC_OPT_FLAGS -fno-inline"
+    fi
     export CYC_GCC_OPT_FLAGS
     united_step "build" united_make -j"$(united_jobs)" PREFIX="$UNITED_ROOT"
     united_step "install" united_make PREFIX="$UNITED_ROOT" install
