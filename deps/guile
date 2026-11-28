@@ -1,9 +1,11 @@
 # System packages for guile, in addition to deps/base.
 # Unverified until CI covers it.
-# patch applies lib/patches/guile-*.patch.
+# patch applies lib/patches/guile-*.patch. On Fedora, without
+# glibc-gconv-extra configure finds iconv broken (no EUC-JP) and
+# builds a Guile that aborts at startup in the C locale.
 # The git channel also needs the autotools, gettext, flex, gperf, texinfo.
 debian  patch libgmp-dev libunistring-dev libffi-dev libgc-dev pkg-config autoconf automake libtool gettext autopoint flex gperf texinfo
-fedora  patch gmp-devel libunistring-devel libffi-devel gc-devel pkgconf autoconf automake libtool gettext-devel flex gperf texinfo
+fedora  patch glibc-gconv-extra gmp-devel libunistring-devel libffi-devel gc-devel pkgconf autoconf automake libtool gettext-devel flex gperf texinfo
 alpine  patch gmp-dev libunistring-dev libffi-dev gc-dev pkgconf autoconf automake libtool gettext-dev flex gperf texinfo
 arch    patch gmp libunistring libffi gc pkgconf autoconf automake libtool gettext flex gperf texinfo
 suse    patch gmp-devel libunistring-devel libffi-devel gc-devel pkg-config autoconf automake libtool gettext-tools flex gperf texinfo
