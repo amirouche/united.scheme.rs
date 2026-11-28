@@ -30,7 +30,7 @@ loko_install() {
     export XDG_DATA_HOME XDG_CACHE_HOME
     united_step "download akku $loko_akku" united_fetch "$loko_akku_url" akku.tar.xz
     united_step "verify checksum" united_sha256_check akku.tar.xz "$loko_akku_sha256"
-    united_step "unpack" sh -c 'xz -dc akku.tar.xz | tar xf -'
+    united_step "unpack" sh -c 'xz -dc akku.tar.xz | tar xof -'
     (cd "akku-$loko_akku.amd64-linux" && PREFIX=$loko_build/akku sh install.sh) \
         >>"$UNITED_LOG" 2>&1 || { united_build_failed "install akku"; exit 1; }
     PATH=$loko_build/akku/bin:$PATH
