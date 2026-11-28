@@ -125,6 +125,8 @@ jobs:
         uses: vmactions/freebsd-vm@v1
         with:
           usesh: true
+          # The 6 GB default is too little for Gerbil's parallel compiles.
+          mem: 12288
           envs: GIT_FLAG
           # The prefix lives in the checkout, which is copied back.
           run: UNITED_PREFIX=$PWD/.prefix sh tests/ci.sh --deps $GIT_FLAG ${{ matrix.scheme }}
