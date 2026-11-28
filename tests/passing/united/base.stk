@@ -8,6 +8,10 @@
           ~check-united-base-002
           magic-number)
 
-  (include "united/body.scm"))
+  ;; STklos 2.10 resolves include against the load path; later versions
+  ;; resolve it against the library's directory, as R7RS suggests.
+  (cond-expand
+   (almost-r7rs (include "united/body.scm"))
+   (else (include "body.scm"))))
 
 (provide "united/base")
