@@ -31,6 +31,11 @@ what is described in the next section.
 
 ## Usage
 
+To get united as one file, to copy elsewhere or fork, run
+`tools/bundle.sh`: it writes `dist/united.sh`, which needs nothing
+beside it (`sh united.sh help`). It is generated: change the sources,
+not that file.
+
 `united` is a POSIX shell script, meant to run with any `sh` on Linux,
 the BSDs and macOS. CI builds and tests chibi, chez and chicken on
 Debian and Ubuntu (dash), Fedora (bash), Alpine (busybox ash), macOS

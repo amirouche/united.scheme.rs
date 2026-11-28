@@ -4,16 +4,19 @@
 # tests/failing.
 set -u
 cd "$(dirname "$0")/.." || exit 1
+# The united under test: UNITED may name a generated single file.
+UNITED=${UNITED:-./united}
+export UNITED
 
-specs=$(./united installed | cut -d' ' -f1)
+specs=$("$UNITED" installed | cut -d' ' -f1)
 [ -n "$specs" ] || { echo "selftest: nothing installed" >&2; exit 1; }
 
 bad=
 for spec in $specs; do
-    if ! ./united "$spec" check tests/passing; then
+    if ! "$UNITED" "$spec" check tests/passing; then
         bad="$bad $spec(passing)"
     fi
-    out=$(./united "$spec" check tests/failing 2>&1)
+    out=$("$UNITED" "$spec" check tests/failing 2>&1)
     rc=$?
     printf '%s\n' "$out"
     if [ "$rc" -eq 0 ] || ! printf '%s\n' "$out" | grep -q '^  1 passed, 2 failed$'; then
