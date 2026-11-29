@@ -11,7 +11,8 @@ CI run [46185882731](https://github.com/amirouche/united.scheme.rs/actions/runs/
 commit `2f7a2a5`, 2026-11-28. Linux is x86-64, FreeBSD amd64. Images
 named `latest` or `stable` move: the versions are those of that run
 (Alpine's is the one its image had in a local check the same day:
-3.24). `—` means united refuses to install it there.
+3.24). `—` means united refuses to install it there, unless you pass
+`install --force`.
 
 | Scheme | Debian 13 | Ubuntu 24.04 | Fedora 45 | Alpine | macOS arm64 | FreeBSD 15.1 |
 |---|---|---|---|---|---|---|
@@ -21,7 +22,7 @@ named `latest` or `stable` move: the versions are those of that run
 | cyclone | pass | pass | pass | pass | pass | pass |
 | gambit | pass | pass | pass | pass | pass | pass |
 | gauche | pass | pass | pass | pass | pass | pass |
-| gerbil | pass | pass | pass | pass | pass | — |
+| gerbil | pass | pass | pass | pass | — | — |
 | guile | pass | pass | pass | pass | pass | pass |
 | larceny | pass | pass | pass | — | pass | — |
 | loko | pass | pass | pass | — | — | — |
@@ -34,10 +35,15 @@ Why `—`:
 
 | Scheme | Reason united gives |
 |---|---|
-| gerbil, FreeBSD | the build did not finish within six hours in CI's emulated VM; whether it hangs or is slow is unknown |
+| gerbil, not Linux | only recommended on Linux: elsewhere its build is very slow or does not finish |
 | larceny | binaries exist for x86-64 Linux and Apple silicon macOS only, and the Linux ones need glibc |
 | loko | runs on x86-64 Linux only, and the prebuilt Akku it needs requires glibc |
 | mit | supported on Linux (x86-64, aarch64) and Intel macOS only |
+
+Gerbil did build and pass on macOS arm64 in that run, in about 170
+minutes; it was marked unsupported there afterwards, and CI no longer
+builds it outside Linux. On FreeBSD it was still building after six
+hours in an emulated VM.
 
 The single file made by `tools/bundle.sh` is tested in the same run on
 Debian and Alpine, with chibi and guile.
@@ -66,4 +72,5 @@ united will try these; nobody has:
   have never been used);
 - MIT on Intel macOS;
 - Arch, openSUSE, OpenBSD and NetBSD: `deps/` has package lists for
-  them, none verified, and none at all for Cyclone.
+  them, none verified, and none at all for Cyclone. Gerbil is refused
+  on OpenBSD and NetBSD.

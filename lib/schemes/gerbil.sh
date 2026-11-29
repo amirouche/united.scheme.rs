@@ -4,12 +4,13 @@
 united_scheme_gerbil_stable=v0.18.2
 united_scheme_gerbil_url=https://github.com/mighty-gerbils/gerbil
 
-# Not yet working on FreeBSD: after fixes for make, autoconf, memory
-# and gcc, the build was still running when CI's six hours ran out,
-# in an emulated VM; whether it hangs or is only slow is unknown.
+# Linux only. Elsewhere the build is very slow: about 170 minutes on
+# macOS CI, which passed, and on FreeBSD still running after six hours
+# in an emulated VM. The BSD and macOS workarounds below stay, for
+# `united install --force`.
 united_scheme_gerbil_explain_unsupported_channel() {
-    [ "$(uname -s)" = FreeBSD ] || return 1
-    echo "the build did not finish within six hours on FreeBSD"
+    [ "$(uname -s)" != Linux ] || return 1
+    echo "Gerbil is only recommended on Linux: elsewhere its build is very slow or does not finish"
 }
 
 united_scheme_gerbil_install() {

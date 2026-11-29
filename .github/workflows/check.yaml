@@ -4,9 +4,9 @@ name: check
 # self test (tests/ci.sh). Schemes a platform does not support are
 # skipped by tests/ci.sh. Stable versions on every push; the weekly
 # run, or a manual run with "git" checked, also builds git channels.
-# Keep the scheme lists in sync with lib/schemes/.
-# Jobs stop after 4 hours (6 with git channels, GitHub's maximum):
-# the slowest, Gerbil on macOS, takes almost 3.
+# Keep the scheme lists in sync with lib/schemes/. Gerbil is built on
+# Linux only: united does not support it elsewhere.
+# Jobs stop after 4 hours (6 with git channels, GitHub's maximum).
 
 on:
   push:
@@ -82,7 +82,6 @@ jobs:
           - cyclone
           - gambit
           - gauche
-          - gerbil
           - guile
           - larceny
           - loko
@@ -116,7 +115,6 @@ jobs:
           - cyclone
           - gambit
           - gauche
-          - gerbil
           - guile
           - larceny
           - loko
