@@ -146,5 +146,15 @@ It is generated: change the sources, not that file.
 
 ## Container image
 
-The published image still contains the previous `united`, with
-different commands. A new image is planned.
+The image holds every stable Scheme that `united` supports on Debian
+(amd64), a C compiler, and none of the other build dependencies. Build
+it, then check the libraries in the current directory:
+
+```sh
+docker build -t united .
+docker run --rm -v "$PWD:/work" united united all check .
+```
+
+The `container` workflow, run by hand, publishes it as
+`ghcr.io/amirouche/united.scheme.rs`. Checks write `.united/` into the
+mounted directory, owned by the container's user (root by default).
