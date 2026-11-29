@@ -1,9 +1,10 @@
 # System packages needed to build any Scheme, per OS family (see
 # `united os`). Format: FAMILY PACKAGE ...
 #
-# Verified by CI on clean systems (chibi, chez, chicken, stable): debian,
-# fedora, alpine, macos, freebsd (ubuntu uses the debian line).
-# Unverified: arch, suse, openbsd, netbsd.
+# CI shows these sufficient on bare systems: debian (also for ubuntu),
+# fedora, alpine, freebsd, and on GitHub's macOS runner, which has
+# many packages preinstalled. macOS also needs the Xcode command line
+# tools. Unverified: arch, suse, openbsd, netbsd.
 debian  git make gcc libc6-dev curl ca-certificates
 fedora  git make gcc glibc-devel tar findutils
 alpine  git make gcc musl-dev curl

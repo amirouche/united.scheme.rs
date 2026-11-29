@@ -1,5 +1,6 @@
 # System packages for sagittarius, in addition to deps/base.
-# Unverified until CI covers it.
+# CI shows these sufficient on bare systems, for stable: debian, fedora, alpine,
+# freebsd, and on GitHub's macOS runner. Other lines are unverified.
 debian  g++ cmake libgc-dev libffi-dev zlib1g-dev libssl-dev
 fedora  gcc-c++ cmake gc-devel libffi-devel zlib-devel openssl-devel
 alpine  g++ cmake gc-dev libffi-dev zlib-dev openssl-dev

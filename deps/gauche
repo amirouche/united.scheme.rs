@@ -1,6 +1,7 @@
 # System packages for gauche, in addition to deps/base.
-# Unverified until CI covers it.
-# The git channel also needs autoconf.
+# The git channel also needs autoconf (verified on debian only).
+# CI shows these sufficient on bare systems, for stable: debian, fedora, alpine,
+# freebsd, and on GitHub's macOS runner. Other lines are unverified.
 debian  zlib1g-dev autoconf
 fedora  zlib-devel autoconf
 alpine  zlib-dev autoconf

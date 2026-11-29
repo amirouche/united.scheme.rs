@@ -2,4 +2,5 @@
 # raco installs the r7rs package over HTTPS: Racket loads the system
 # libssl. Fedora ships OpenSSL 4, which Racket finds only through the
 # unversioned libssl.so of the devel package.
+# CI shows these sufficient on bare systems, for stable: fedora.
 fedora  openssl-devel
