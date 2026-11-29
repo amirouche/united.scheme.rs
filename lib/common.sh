@@ -22,6 +22,8 @@
 
 UNITED_ISSUES=https://github.com/amirouche/united.scheme.rs/issues
 UNITED_CHANNELS="stable git"
+# Set by `united install --force` only, never from the environment.
+UNITED_FORCE=
 
 united_ui_message_print() { printf '%s\n' "$*"; }
 united_ui_error_print() { printf 'united: %s\n' "$*" >&2; }
@@ -33,7 +35,8 @@ usage:
   united shell [-- COMMAND ...]       start \$SHELL (or COMMAND) with united on PATH
   united available [--all | CHANNEL]  list the Schemes this machine supports
   united installed                    list installed Schemes
-  united install SCHEME[@CHANNEL] ... build and install (CHANNEL: stable, git)
+  united install [--force] SCHEME[@CHANNEL] ...
+                                      build and install (CHANNEL: stable, git)
   united prefix                       print the install prefix
   united os                           print the detected OS family
   united deps [SCHEME ...]            print the system packages to build them
@@ -410,7 +413,8 @@ united_install_scheme_mark() {
 united_install_spec_ensure() {
     (
         united_scheme_spec_select "$1"
-        united_install_scheme_check || /bin/sh "$UNITED_SELF" install "$1"
+        united_install_scheme_check \
+            || /bin/sh "$UNITED_SELF" install ${UNITED_FORCE:+--force} "$1"
     )
 }
 
@@ -437,7 +441,11 @@ united_install_spec_run() (
 
     if _united_install_spec_why=$(united_scheme_spec_explain_unsupported "$UNITED_SPEC"); then
         united_ui_message_print "* $UNITED_SPEC is not supported here ($(uname -s) $(uname -m)): $_united_install_spec_why"
-        exit 1
+        if [ -z "$UNITED_FORCE" ]; then
+            united_ui_message_print "  To try anyway: united install --force $UNITED_SPEC"
+            exit 1
+        fi
+        united_ui_message_print "  Trying anyway, because of --force."
     fi
     united_ui_message_print "* Installing $UNITED_SPEC into $UNITED_ROOT"
     united_build_tools_check || exit 1
@@ -487,6 +495,10 @@ united_install_spec_run() (
 )
 
 united_install_specs_run() {
+    if [ "${1:-}" = --force ]; then
+        UNITED_FORCE=yes
+        shift
+    fi
     [ $# -gt 0 ] || { united_ui_usage_print >&2; exit 1; }
     _united_install_specs_failed=
     for _united_install_specs_spec in "$@"; do
