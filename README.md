@@ -11,7 +11,7 @@
 <br/>
 
 <div align="center">
-  <img src="https://raw.githubusercontent.com/amirouche/united.scheme.rs/hello-schemer/hero.png" />
+  <img src="hero.png" />
 </div>
 
 `united` installs Scheme implementations side by side and runs your
