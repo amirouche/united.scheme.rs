@@ -168,3 +168,18 @@ jobs:
           docker run --rm -v "$PWD:/src" -w /src -e UNITED_PREFIX=/src/.prefix \
             "${{ matrix.image }}" sh -c "cp dist/united.sh /usr/local/bin/united &&
               UNITED=/usr/local/bin/united sh tests/ci.sh --deps ${{ matrix.scheme }}"
+
+  # The container image: build and self test, publish nothing (see
+  # container.yaml).
+  image:
+    name: container image
+    runs-on: ubuntu-latest
+    timeout-minutes: ${{ (github.event_name == 'schedule' || inputs.git) && 360 || 240 }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build
+        run: docker build --build-arg "UNITED_COMMIT=${GITHUB_SHA}" -t united .
+      - name: Self test
+        run: sh docker/test.sh united
+      - name: Size
+        run: docker image ls united
