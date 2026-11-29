@@ -1,7 +1,9 @@
 # System packages for gerbil, in addition to deps/base.
 # Gerbil builds its own Gambit, which may regenerate configure: autoconf.
 # CI shows these sufficient on bare systems, for stable: debian, fedora,
-# alpine, and on GitHub's macOS runner. Other lines are unverified.
+# alpine. The macos line was shown sufficient on GitHub's runner before CI
+# stopped building Gerbil there (it needs install --force). Other lines
+# are unverified.
 debian  autoconf libssl-dev zlib1g-dev libsqlite3-dev
 fedora  autoconf openssl-devel zlib-devel sqlite-devel
 alpine  autoconf openssl-dev zlib-dev sqlite-dev linux-headers
