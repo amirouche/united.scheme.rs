@@ -1,49 +1,29 @@
 name: container
 
+# Build the image, test it, and publish it. Run by hand.
+
 on:
   workflow_dispatch:
 
 env:
-  REGISTRY: ghcr.io
-  IMAGE_NAME: scheme-united
+  IMAGE: ghcr.io/amirouche/united.scheme.rs
 
 jobs:
   container:
     runs-on: ubuntu-latest
+    timeout-minutes: 350
     permissions:
       contents: read
       packages: write
-
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v2
-        with:
-          ref: hello-schemer
-
-      - name: Log in to the Container registry
-        uses: docker/login-action@v1
-        with:
-          registry: ${{ env.REGISTRY }}
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
-
-      - name: Extract metadata (tags, labels) for Docker
-        id: meta
-        uses: docker/metadata-action@v3
-        with:
-          images: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}
-
-      - name: Build and push Docker image
-        uses: docker/build-push-action@v2
-        with:
-          context: .
-          push: true
-          tags: ghcr.io/amirouche/scheme-united:latest
-
-      # TODO test build
-
-      # - name: rename
-      #   run: docker tag ghcr.io/scheme-live/schemers:latest ghcr.io/scheme-live/schemers:stable
-
-      # - name: push
-      #   run: docker push ghcr.io/scheme-live/schemers:stable
+      - uses: actions/checkout@v4
+      - name: Build
+        run: docker build --build-arg "UNITED_COMMIT=${GITHUB_SHA}" --label "org.opencontainers.image.source=${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}" -t "$IMAGE:latest" .
+      - name: Self test
+        run: sh docker/test.sh "$IMAGE:latest"
+      - name: Publish
+        run: |
+          echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+          docker tag "$IMAGE:latest" "$IMAGE:${GITHUB_SHA}"
+          docker push "$IMAGE:latest"
+          docker push "$IMAGE:${GITHUB_SHA}"
