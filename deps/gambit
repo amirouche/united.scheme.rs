@@ -1,5 +1,7 @@
 # System packages for gambit, in addition to deps/base.
 # Its build may regenerate configure, which needs autoconf.
+# CI shows these sufficient on bare systems, for stable: debian, fedora, alpine,
+# freebsd, and on GitHub's macOS runner. Other lines are unverified.
 debian  autoconf
 fedora  autoconf
 alpine  autoconf

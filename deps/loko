@@ -1,5 +1,6 @@
 # System packages for loko, in addition to deps/base.
-# Unverified until CI covers it.
+# CI shows these sufficient on bare systems, for stable: debian, fedora.
+# Other lines are unverified.
 debian  xz-utils
 fedora  xz
 alpine  xz

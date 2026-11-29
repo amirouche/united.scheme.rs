@@ -1,5 +1,6 @@
 # System packages for cyclone, in addition to deps/base.
-# Unverified until CI covers it.
+# CI shows these sufficient on bare systems, for stable: debian, fedora, alpine,
+# freebsd, and on GitHub's macOS runner. Other lines are unverified.
 debian  libck-dev
 fedora  ck-devel pkgconf
 alpine  ck-dev pkgconf

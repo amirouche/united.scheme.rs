@@ -1,5 +1,6 @@
 # System packages for mit, in addition to deps/base.
-# Unverified until CI covers it.
+# CI shows these sufficient on bare systems, for stable: debian, fedora,
+# alpine. Other lines are unverified.
 debian  m4 libncurses-dev
 fedora  m4 ncurses-devel
 alpine  m4 ncurses-dev

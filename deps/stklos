@@ -1,6 +1,9 @@
 # System packages for stklos, in addition to deps/base.
-# The git channel also needs the autotools. Without pkg-config, its
-# configure links a system PCRE2 as -lpcre-8, which does not exist.
+# The git channel also needs the autotools (verified on debian only).
+# Without pkg-config, configure links a system PCRE2 as -lpcre-8,
+# which does not exist.
+# CI shows these sufficient on bare systems, for stable: debian, fedora, alpine,
+# freebsd, and on GitHub's macOS runner. Other lines are unverified.
 debian  autoconf automake libtool
 fedora  autoconf automake libtool
 alpine  autoconf automake libtool linux-headers
