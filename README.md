@@ -51,7 +51,8 @@ packages to install, and where to report the problem.
 united shell [-- COMMAND ...]       start $SHELL (or COMMAND) with united on PATH
 united available [--all | CHANNEL]  list the Schemes this machine supports
 united installed                    list installed Schemes
-united install SCHEME[@CHANNEL] ... build and install (CHANNEL: stable, git)
+united install [--force] SCHEME[@CHANNEL] ...
+                                    build and install (CHANNEL: stable, git)
 united prefix                       print the install prefix
 united os                           print the detected OS family
 united deps [SCHEME ...]            print the system packages to build them
@@ -75,6 +76,9 @@ commands `SCHEME` and `SCHEME-git` in `PREFIX/bin`. Generated and
 compiled files go to `.united/` in the current directory. Installing
 again replaces an install, and keeps the old one if the build fails.
 There is no uninstall command: delete `PREFIX/SCHEME`.
+
+`install` refuses a Scheme it does not support on your system, and says
+why. `--force` tries anyway; it does not make the build work.
 
 ## Checks
 

@@ -24,6 +24,12 @@ united_scheme_larceny_explain_unsupported_channel() {
 }
 
 united_scheme_larceny_install() {
+    # --force gets past the unsupported hook: there is still only the
+    # stable release, as binaries for two platforms.
+    if [ "$1" != stable ]; then
+        united_ui_error_print "larceny: only stable can be installed"
+        return 1
+    fi
     case $(uname -s)-$(uname -m) in
         Linux-x86_64)
             united_scheme_larceny_name=larceny-$united_scheme_larceny_stable-bin-native-x86-linux
@@ -31,6 +37,9 @@ united_scheme_larceny_install() {
         Darwin-arm64)
             united_scheme_larceny_name=larceny-$united_scheme_larceny_stable-bin-native-ARM-macosx
             united_scheme_larceny_sum=$united_scheme_larceny_sha256_macos ;;
+        *)
+            united_ui_error_print "larceny: no binaries for $(uname -s) $(uname -m)"
+            return 1 ;;
     esac
     united_net_tarball_fetch_and_unpack "$united_scheme_larceny_url/releases/download/v$united_scheme_larceny_stable/$united_scheme_larceny_name.tgz" "$united_scheme_larceny_sum"
     # -p: keep times, or the compiled .fasl files look stale.
