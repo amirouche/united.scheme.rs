@@ -8,14 +8,10 @@
 · The best ui/ux to build portable Scheme libraries ·
 </div>
 
-<div align="center">
- · All around finest competition in software engineering ·
-</div>
-
 <br/>
 
 <div align="center">
-  <img src="https://raw.githubusercontent.com/amirouche/united.scheme.rs/hello-schemer/logo.png" />
+  <img src="https://raw.githubusercontent.com/amirouche/united.scheme.rs/hello-schemer/hero.png" />
 </div>
 
 `united` installs Scheme implementations side by side and runs your
