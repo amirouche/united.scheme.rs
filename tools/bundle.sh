@@ -9,7 +9,8 @@ set -eu
 cd "$(dirname "$0")/.."
 output=${1:-dist/united.sh}
 
-commit=$(git rev-parse --short HEAD 2>/dev/null || echo unknown)
+# UNITED_COMMIT names the commit where there is no git checkout.
+commit=${UNITED_COMMIT:-$(git rev-parse --short HEAD 2>/dev/null || echo unknown)}
 [ -z "$(git status --porcelain 2>/dev/null)" ] || commit="$commit, with local changes"
 
 # Data files, embedded as here documents.
